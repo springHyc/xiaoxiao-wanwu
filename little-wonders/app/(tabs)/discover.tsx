@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Card } from '@/components/ui/Card';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { COURSES, getRecommendedCourses } from '@/data/courses';
+import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { ageRange, ageStageLabel } from '@/utils/date';
 
@@ -48,6 +49,7 @@ export default function DiscoverScreen() {
           key={course.id}
           style={[styles.courseCard, { backgroundColor: course.color }]}
           onPress={() => router.push({ pathname: '/course/detail', params: { id: course.id } })}>
+          {courseImage(course.id) && <Image source={courseImage(course.id)} style={styles.courseImage} resizeMode="cover" />}
           <View style={styles.courseMeta}>
             <Text style={styles.courseCategory}>{course.category}</Text>
             <Text style={styles.courseDuration}>{Copy.courseDurationLabel(course.duration)}</Text>
@@ -136,6 +138,13 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 18,
     marginBottom: 14,
+    overflow: 'hidden',
+  },
+  courseImage: {
+    width: '100%',
+    height: 120,
+    borderRadius: 14,
+    marginBottom: 12,
   },
   courseMeta: {
     flexDirection: 'row',

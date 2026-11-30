@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Image, Linking, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { getCourse } from '@/data/courses';
+import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 
 export default function CourseDetailScreen() {
@@ -15,9 +16,11 @@ export default function CourseDetailScreen() {
   const course = getCourse(id || 'seed');
   const params = { id: course.id, date: today };
   const favorite = state.favorites.includes(course.id);
+  const image = courseImage(course.id);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {image && <Image source={image} style={styles.cover} resizeMode="cover" />}
       <View style={[styles.hero, { backgroundColor: course.color }]}>
         <Text style={styles.category}>{course.category}</Text>
         <Text style={styles.title}>{course.title}</Text>
@@ -63,6 +66,12 @@ const styles = StyleSheet.create({
   content: {
     padding: 22,
     paddingBottom: 120,
+  },
+  cover: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 22,
+    marginBottom: 18,
   },
   hero: {
     borderRadius: 22,

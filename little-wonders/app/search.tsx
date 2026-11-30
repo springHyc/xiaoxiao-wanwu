@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { COURSES } from '@/data/courses';
+import { courseImage } from '@/data/courseImages';
 
 const TAGS = Copy.searchTags;
 
@@ -51,8 +52,11 @@ export default function SearchScreen() {
           key={course.id}
           style={[styles.card, { backgroundColor: course.color }]}
           onPress={() => router.push({ pathname: '/course/detail', params: { id: course.id } })}>
-          <Text style={styles.category}>{course.category}</Text>
-          <Text style={styles.courseTitle}>{course.title}</Text>
+          {courseImage(course.id) && <Image source={courseImage(course.id)} style={styles.cardImage} resizeMode="cover" />}
+          <View style={styles.cardBody}>
+            <Text style={styles.category}>{course.category}</Text>
+            <Text style={styles.courseTitle}>{course.title}</Text>
+          </View>
         </Pressable>
       ))}
     </ScrollView>
@@ -107,8 +111,20 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 18,
-    padding: 18,
+    padding: 12,
     marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    overflow: 'hidden',
+  },
+  cardImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+  },
+  cardBody: {
+    flex: 1,
   },
   category: {
     fontSize: 12,

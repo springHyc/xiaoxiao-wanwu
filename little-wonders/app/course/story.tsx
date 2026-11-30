@@ -1,11 +1,12 @@
 import * as Speech from 'expo-speech';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
+import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { useLesson } from '@/utils/useLesson';
 
@@ -63,6 +64,12 @@ export default function StoryScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      {courseImage(course.id) && (
+        <View style={styles.coverWrap}>
+          <Image source={courseImage(course.id)} style={styles.cover} resizeMode="contain" />
+          <View style={[styles.coverTint, { backgroundColor: course.color }]} />
+        </View>
+      )}
       <Text style={styles.category}>{course.category}</Text>
       <Text style={styles.title}>{course.title}</Text>
       <View style={styles.actions}>
@@ -82,6 +89,20 @@ export default function StoryScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 22, paddingBottom: 60, gap: 14 },
+  coverWrap: {
+    width: '100%',
+    maxWidth: 240,
+    aspectRatio: 1,
+    alignSelf: 'center',
+    overflow: 'hidden',
+    borderRadius: 18,
+    marginBottom: 4,
+  },
+  cover: { width: '100%', height: '100%' },
+  coverTint: {
+    ...StyleSheet.absoluteFill,
+    opacity: 0.12,
+  },
   category: { fontSize: 13, color: Colors.primary },
   title: { fontSize: 25, fontWeight: '700', color: Colors.text },
   actions: { gap: 8 },

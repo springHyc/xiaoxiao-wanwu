@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { holidayName } from '@/data/holidays';
+import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { courseOnDate } from '@/store/model';
 import { dateLabel, isStudy, nextStudy } from '@/utils/date';
@@ -42,6 +43,9 @@ export default function PlanScreen() {
       />
 
       <View style={styles.detailCard}>
+        {lesson && courseImage(lesson.id) && (
+          <Image source={courseImage(lesson.id)} style={styles.detailImage} resizeMode="cover" />
+        )}
         <Text style={styles.detailDate}>{dateLabel(planDate, true)}</Text>
         <Text style={styles.detailStatus}>
           {parentRest ? Copy.parentRestDay : !study ? Copy.restDay : lesson ? Copy.studyDay : Copy.noCourseForDay}
@@ -75,7 +79,8 @@ const styles = StyleSheet.create({
   content: { padding: 22, paddingBottom: 120 },
   title: { fontSize: 21, fontWeight: '700', color: Colors.text, marginBottom: 8 },
   subtitle: { fontSize: 13, color: Colors.muted, marginBottom: 20 },
-  detailCard: { backgroundColor: Colors.surface, borderRadius: 22, padding: 18, gap: 8, marginBottom: 14 },
+  detailCard: { backgroundColor: Colors.surface, borderRadius: 22, padding: 18, gap: 8, marginBottom: 14, overflow: 'hidden' },
+  detailImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, marginBottom: 4 },
   detailDate: { fontSize: 12, fontWeight: '600', color: Colors.primary },
   detailStatus: { fontSize: 17, fontWeight: '700', color: Colors.text },
   detailMessage: { fontSize: 13, color: Colors.muted },

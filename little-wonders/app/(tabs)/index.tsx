@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
+import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { courseOnDate } from '@/store/model';
 import { dateLabel, isStudy, nextStudy } from '@/utils/date';
@@ -60,7 +61,9 @@ export default function TodayScreen() {
         <>
           <Card style={styles.topicCard}>
             <View style={[styles.topicImage, { backgroundColor: lesson.color }]}>
-              <Icon name="book" size={48} color={Colors.primary} />
+              {courseImage(lesson.id)
+                ? <Image source={courseImage(lesson.id)} style={styles.topicImageBlock} resizeMode="cover" />
+                : <Icon name="book" size={48} color={Colors.primary} />}
             </View>
             <View style={styles.topicInfo}>
               <Text style={styles.topicCategory}>{review ? '复习' : lesson.category} · 约{lesson.duration}分钟</Text>
@@ -174,6 +177,11 @@ const styles = StyleSheet.create({
     height: 126,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  topicImageBlock: {
+    width: '100%',
+    height: '100%',
   },
   topicInfo: {
     padding: 18,
