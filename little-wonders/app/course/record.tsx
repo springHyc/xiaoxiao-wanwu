@@ -1,76 +1,87 @@
+import * as Crypto from 'expo-crypto';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
+import { useRef, useState } from 'react';
+import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
-import { useApp } from '@/store/AppContext';
 import { RECORD_STAGES } from '@/data/experiment';
-import * as ImagePicker from 'expo-image-picker';
+import { useApp } from '@/store/AppContext';
+import { dateKey } from '@/utils/date';
+import { saveObservationPhoto } from '@/utils/observationPhoto';
+import { useLesson } from '@/utils/useLesson';
 
 export default function RecordScreen() {
-  const { saveState, state, completeTask } = useApp();
-  const [stage, setStage] = useState(RECORD_STAGES[0]);
-  const [note, setNote] = useState(Copy.recordDefaultNote);
-  const [photo, setPhoto] = useState<string | null>(state.photo);
+  const { addObservation, completeTask, activeChild } = useApp();
+  const { course, params } = useLesson();
+  const [stage, setStage] = useState('');
+  const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset>();
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
 
   const takePhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      quality: 0.7,
-    });
-    if (!result.canceled) {
-      setPhoto(result.assets[0].uri);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images', allowsEditing: true, quality: 0.55, base64: Platform.OS === 'web',
+      });
+      if (!result.canceled) {
+        setPhoto(result.assets[0]);
+        setError('');
+      }
+    } catch {
+      setError('无法打开照片图库，请重试。');
     }
   };
 
-  const save = () => {
-    const record = { stage, note: note.trim(), date: '2026-06-02' };
-    saveState({
-      records: [...state.records, record],
-      photo,
-    });
-    completeTask(3);
-    router.push('/course/complete');
+  const save = async () => {
+    if (busy.current || !activeChild) return;
+    if (!stage && !note.trim() && !photo) return setError('写下一句观察、选择结果或添加照片。');
+    busy.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const id = Crypto.randomUUID();
+      const storedPhoto = photo ? await saveObservationPhoto(photo, id) : undefined;
+      addObservation({ id, courseId: course.id, stage, note: note.trim(), date: dateKey(), photo: storedPhoto });
+      completeTask(course.id, 3, params.date);
+      router.replace({ pathname: '/course/complete', params });
+    } catch {
+      setError('照片未能保存，请重试或移除照片。');
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{Copy.recordTitle}</Text>
-      <Text style={styles.subtitle}>{Copy.recordQuestion}</Text>
-
-      <View style={styles.stagesRow}>
-        {RECORD_STAGES.map((s) => (
-          <Pressable
-            key={s}
-            style={[styles.stageChip, stage === s && styles.stageActive]}
-            onPress={() => setStage(s)}>
-            <Text style={[styles.stageText, stage === s && styles.stageTextActive]}>{s}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <TextInput
-        style={styles.input}
-        multiline
-        numberOfLines={4}
-        value={note}
-        onChangeText={setNote}
-        placeholder={Copy.recordHint}
-      />
-
+      <Text style={styles.subtitle}>{course.title}</Text>
+      {course.id === 'seed' && (
+        <View style={styles.stagesRow}>
+          {RECORD_STAGES.map((option) => (
+            <Pressable key={option} style={[styles.stageChip, stage === option && styles.stageActive]}
+              onPress={() => { setStage(option); setError(''); }}>
+              <Text style={[styles.stageText, stage === option && styles.stageTextActive]}>{option}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <TextInput style={styles.input} multiline value={note} placeholder={Copy.recordHint}
+        onChangeText={(text) => { setNote(text); setError(''); }} />
       <Pressable style={styles.photoButton} onPress={takePhoto}>
-        {photo ? (
-          <Image source={{ uri: photo }} style={styles.photo} />
-        ) : (
-          <Text style={styles.photoText}>{Copy.photoUpload}</Text>
-        )}
+        {photo ? <Image source={{ uri: photo.uri }} style={styles.photo} />
+          : <Text style={styles.photoText}>{Copy.photoUpload}</Text>}
       </Pressable>
-
-      <Button title={Copy.saveRecord} onPress={save} />
+      {photo && <Button title="移除照片" variant="ghost" onPress={() => setPhoto(undefined)} />}
+      {error ? <Text style={{ color: Colors.danger, marginBottom: 12 }} accessibilityRole="alert">{error}</Text> : null}
+      {activeChild ? <Button title={Copy.saveRecord} onPress={save} disabled={saving} />
+        : <Button title={Copy.addChild} onPress={() => router.push('/create')} />}
     </ScrollView>
   );
 }

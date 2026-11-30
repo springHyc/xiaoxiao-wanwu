@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
@@ -8,38 +8,35 @@ import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
 import { ageRange } from '@/utils/date';
 
-const MENU = [
-  { key: 'profile', label: Copy.childProfile, icon: 'user', route: '/create' },
+const MENU: { key: string; label: string; icon: string; route: Href }[] = [
+  { key: 'profile', label: Copy.childProfile, icon: 'user', route: '/parent/children' },
   { key: 'plan', label: Copy.planTitle, icon: 'calendar', route: '/plan/settings' },
   { key: 'progress', label: Copy.growthManual, icon: 'book', route: '/parent/progress' },
   { key: 'records', label: Copy.myRecords, icon: 'leaf', route: '/parent/records' },
   { key: 'favorites', label: Copy.favorites, icon: 'heart', route: '/parent/favorites' },
-  { key: 'reminder', label: Copy.reminder, icon: 'bell', route: '/parent/settings' },
   { key: 'settings', label: Copy.settings, icon: 'settings', route: '/parent/settings' },
-  { key: 'about', label: Copy.about, icon: 'compass', route: '/parent/settings' },
-  { key: 'logout', label: Copy.logout, icon: 'x', route: '/login' },
 ];
 
 export default function ParentSpaceScreen() {
-  const { state } = useApp();
+  const { state, activeChild } = useApp();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={styles.title}>{Copy.parentSpace}</Text>
         <Pressable style={styles.childChip} onPress={() => router.push('/parent/children')}>
-          <Text style={styles.childText}>{Copy.childAge(state.name, state.age)}</Text>
+          <Text style={styles.childText}>{activeChild ? Copy.childAge(state.name, state.age) : '添加孩子'}</Text>
           <Icon name="chevronDown" size={14} color={Colors.muted} />
         </Pressable>
       </View>
 
-      <View style={styles.summary}>
+      {activeChild && <View style={styles.summary}>
         <Text style={styles.summaryLabel}>{Copy.currentProfile}</Text>
         <Text style={styles.summaryValue}>{`${ageRange(state.age)} · ${state.name}`}</Text>
         <Text style={styles.summaryPlan}>{Copy.learningPlanSummary(state.days.length, state.minutes)}</Text>
-      </View>
+      </View>}
 
-      {MENU.map((item) => (
+      {MENU.filter((item) => activeChild || item.key === 'profile' || item.key === 'settings').map((item) => (
         <Pressable key={item.key} style={styles.menuItem} onPress={() => router.push(item.route)}>
           <Icon name={item.icon} size={20} color={Colors.primary} />
           <Text style={styles.menuLabel}>{item.label}</Text>

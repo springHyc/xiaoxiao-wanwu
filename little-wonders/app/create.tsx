@@ -1,130 +1,79 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { DateField } from '@/components/ui/DateField';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
+import { type Child } from '@/store/model';
+import { ageFromBirthday, dateKey } from '@/utils/date';
 
 export default function CreateProfileScreen() {
-  const { saveState } = useApp();
-  const [name, setName] = useState('');
-  const [birthday, setBirthday] = useState('');
-  const [school, setSchool] = useState('kindergarten');
-  const [agreed, setAgreed] = useState(true);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { family, today, saveProfile } = useApp();
+  const current = family.children.find((child) => child.id === id);
+  const [name, setName] = useState(current?.name ?? '');
+  const [birthday, setBirthday] = useState(current?.birthday ?? '');
+  const [school, setSchool] = useState<Child['school']>(current?.school ?? 'kindergarten');
+  const [error, setError] = useState('');
 
-  const next = () => {
-    if (!name.trim()) return;
-    if (!agreed) return;
-    const parts = birthday.split('-').map(Number);
-    const age = 2026 - parts[0] - (parts[1] > 6 ? 1 : 0);
-    if (!Number.isFinite(age) || age < 3 || age > 12) return;
-    saveState({ name: name.trim().slice(0, 12), age });
-    router.push('/plan/create');
+  const birthYearGuess = new Date().getFullYear() - (current?.age ?? 5);
+  const submit = () => {
+    const childName = name.trim();
+    if (!childName) return setError(Copy.childNameRequired);
+    const age = ageFromBirthday(birthday);
+    if (age === null) return setError('请选择出生日期。');
+    if (age < 3 || age > 12) return setError(Copy.childAgeUnsupported);
+
+    Keyboard.dismiss();
+    saveProfile({ name: childName, age, birthday, school }, current?.id);
+    if (current) router.back();
+    else router.replace('/plan/create');
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{Copy.childProfile}</Text>
-
-      <TextInput style={styles.input} placeholder={Copy.childNameHint} value={name} onChangeText={setName} />
-      <TextInput style={styles.input} placeholder={Copy.birthdayHint} value={birthday} onChangeText={setBirthday} />
-
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={styles.title}>{current ? '编辑孩子档案' : Copy.childProfile}</Text>
+      <TextInput
+        style={styles.input}
+        accessibilityLabel={Copy.childNameHint}
+        placeholder={Copy.childNameHint}
+        value={name}
+        maxLength={12}
+        onChangeText={(value) => { setName(value); setError(''); }}
+      />
+      <DateField value={birthday} label="出生日期" initial={dateKey(new Date(birthYearGuess, 0, 1))}
+        min={dateKey(new Date(new Date().getFullYear() - 13, 0, 1))} max={today}
+        onChange={(date) => { setBirthday(date); setError(''); }} />
       <View style={styles.schoolRow}>
-        <Pressable
-          style={[styles.schoolChip, school === 'kindergarten' && styles.schoolActive]}
-          onPress={() => setSchool('kindergarten')}>
-          <Text style={[styles.schoolText, school === 'kindergarten' && styles.schoolTextActive]}>{Copy.kindergarten}</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.schoolChip, school === 'primary' && styles.schoolActive]}
-          onPress={() => setSchool('primary')}>
-          <Text style={[styles.schoolText, school === 'primary' && styles.schoolTextActive]}>{Copy.primarySchool}</Text>
-        </Pressable>
+        {(['kindergarten', 'primary'] as const).map((value) => (
+          <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: school === value }}
+            style={[styles.schoolChip, school === value && styles.schoolActive]} onPress={() => setSchool(value)}>
+            <Text style={[styles.schoolText, school === value && styles.schoolTextActive]}>
+              {value === 'kindergarten' ? Copy.kindergarten : Copy.primarySchool}
+            </Text>
+          </Pressable>
+        ))}
       </View>
-
-      <Pressable style={styles.agreeRow} onPress={() => setAgreed((v) => !v)}>
-        <View style={[styles.checkbox, agreed && styles.checkboxActive]} />
-        <Text style={styles.agreeText}>{Copy.guardianAuth}</Text>
-      </Pressable>
-
-      <Button title={Copy.nextStep} onPress={next} />
+      {!current && <Text style={styles.note}>请由家长创建档案。昵称、生日和学习记录存储在本机。</Text>}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      <Button title={current ? Copy.save : Copy.nextStep} onPress={submit} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 22,
-    paddingTop: 60,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 24,
-  },
-  input: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 15,
-    color: Colors.text,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  schoolRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 18,
-  },
-  schoolChip: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  schoolActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  schoolText: {
-    fontSize: 14,
-    color: Colors.text,
-  },
-  schoolTextActive: {
-    color: Colors.surface,
-    fontWeight: '600',
-  },
-  agreeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 24,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  checkboxActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  agreeText: {
-    fontSize: 13,
-    color: Colors.text,
-  },
+  content: { padding: 22, paddingTop: 36, paddingBottom: 42 },
+  title: { fontSize: 24, fontWeight: '700', color: Colors.text, marginBottom: 24 },
+  input: { backgroundColor: Colors.surface, borderRadius: 14, padding: 14, fontSize: 15, color: Colors.text, marginBottom: 14, borderWidth: 1, borderColor: Colors.border },
+  schoolRow: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+  schoolChip: { flex: 1, backgroundColor: Colors.surface, borderRadius: 14, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: Colors.border },
+  schoolActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  schoolText: { fontSize: 14, color: Colors.text },
+  schoolTextActive: { color: Colors.surface, fontWeight: '600' },
+  note: { marginBottom: 16, color: Colors.muted, fontSize: 13 },
+  error: { marginBottom: 12, color: Colors.danger, fontSize: 13 },
 });

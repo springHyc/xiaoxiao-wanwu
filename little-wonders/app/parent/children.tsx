@@ -1,76 +1,45 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
+
+import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
-
-const CHILDREN = [
-  { name: Copy.defaultChildName, age: 6 },
-  { name: Copy.childNameGuoguo, age: 9 },
-];
+import { ageFromBirthday } from '@/utils/date';
 
 export default function ChildrenScreen() {
-  const { state, saveState } = useApp();
-
-  const switchChild = (idx: number) => {
-    const child = CHILDREN[idx];
-    saveState({ name: child.name, age: child.age, child: idx });
-    router.push('/');
-  };
+  const { family, activeChild, selectChild } = useApp();
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{Copy.switchChildTitle}</Text>
-      {CHILDREN.map((child, idx) => (
-        <Pressable
-          key={child.name}
-          style={[styles.childCard, state.child === idx && styles.childActive]}
-          onPress={() => switchChild(idx)}>
-          <Text style={[styles.childName, state.child === idx && styles.childNameActive]}>
-            {Copy.childAge(child.name, child.age)}
-          </Text>
-        </Pressable>
-      ))}
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.title}>孩子档案</Text>
+      {family.children.map((child) => {
+        const age = child.birthday ? ageFromBirthday(child.birthday) ?? child.age : child.age;
+        const selected = child.id === activeChild?.id;
+        return (
+          <View key={child.id} style={[styles.card, selected && styles.selected]}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected }} style={styles.child}
+              onPress={() => { selectChild(child.id); router.dismissTo('/'); }}>
+              <Text style={styles.name}>{Copy.childAge(child.name, age)}</Text>
+              <Text style={styles.school}>{child.school === 'kindergarten' ? Copy.kindergarten : Copy.primarySchool}</Text>
+            </Pressable>
+            <Button title="编辑" variant="ghost"
+              onPress={() => router.push({ pathname: '/create', params: { id: child.id } })} />
+          </View>
+        );
+      })}
       <Button title={Copy.addChild} variant="secondary" onPress={() => router.push('/create')} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 22,
-    paddingBottom: 120,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 16,
-  },
-  childCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  childActive: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.mint,
-  },
-  childName: {
-    fontSize: 16,
-    color: Colors.text,
-  },
-  childNameActive: {
-    fontWeight: '600',
-    color: Colors.primary,
-  },
+  content: { padding: 22, paddingBottom: 100, gap: 12 },
+  title: { fontSize: 22, fontWeight: '700', color: Colors.text, marginBottom: 4 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, padding: 8 },
+  selected: { borderColor: Colors.primary, backgroundColor: Colors.mint },
+  child: { flex: 1, padding: 8, gap: 4 },
+  name: { fontSize: 16, fontWeight: '600', color: Colors.text },
+  school: { fontSize: 12, color: Colors.muted },
 });

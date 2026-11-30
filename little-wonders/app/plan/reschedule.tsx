@@ -1,35 +1,27 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
-import { dateLabel, nextStudy, prettyDate } from '@/utils/date';
+import { dateLabel, nextStudy } from '@/utils/date';
 
 export default function RescheduleScreen() {
-  const { state, saveState } = useApp();
-  const d = state.selectedDay;
-  const temp = { ...state, restDates: [...state.restDates, d] };
-  const next = nextStudy(d, temp) || 0;
+  const { state, planDate, setRestDate } = useApp();
+  const next = nextStudy(planDate, state);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{Copy.adjustDayTitle}</Text>
-      <Text style={styles.date}>{Copy.yearDate(dateLabel(d))}</Text>
-      <Text style={styles.message}>{Copy.rescheduleMessage(dateLabel(d), prettyDate(next))}</Text>
-
-      <View style={styles.timeline}>
-        <Text style={styles.timelineItem}>{prettyDate(d)}</Text>
-        <Text style={styles.timelineArrow}>↓</Text>
-        <Text style={styles.timelineItem}>{prettyDate(next)}</Text>
-      </View>
+      <Text style={styles.date}>{dateLabel(planDate, true)}</Text>
+      <Text style={styles.message}>{next ? Copy.nextStudyDate(dateLabel(next, true)) : Copy.noNextStudy}</Text>
 
       <Button
-        title={Copy.restOnDay(d)}
+        title={Copy.restOnDay}
         onPress={() => {
-          saveState({ restDates: [...state.restDates, d] });
+          setRestDate(planDate, true);
           router.push('/plan/confirm');
         }}
       />
@@ -62,22 +54,5 @@ const styles = StyleSheet.create({
     color: Colors.muted,
     lineHeight: 24,
     marginBottom: 24,
-  },
-  timeline: {
-    backgroundColor: Colors.surface,
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 24,
-    alignItems: 'center',
-  },
-  timelineItem: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: Colors.text,
-  },
-  timelineArrow: {
-    fontSize: 18,
-    color: Colors.muted,
-    marginVertical: 8,
   },
 });

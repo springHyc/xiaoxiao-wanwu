@@ -1,107 +1,68 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
-import Colors from '@/constants/Colors';
-import Copy from '@/constants/Copy';
+import { Platform, StyleSheet, TextInput } from 'react-native';
 
-const PIN = '1234';
+import { ScrollView, Text } from '@/components/Themed';
+import { Button } from '@/components/ui/Button';
+import Colors from '@/constants/Colors';
+import { useApp } from '@/store/AppContext';
 
 export default function PinScreen() {
-  const [pin, setPin] = useState('');
+  const { setup } = useLocalSearchParams<{ setup?: string }>();
+  const { hasPin, parentUnlocked, setParentPin, unlockParent } = useApp();
+  const setting = !hasPin || (setup === '1' && parentUnlocked);
+  const [pin, changePin] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const press = (n: string) => {
-    const next = pin + n;
-    if (next.length === 4) {
-      if (next === PIN) {
-        router.replace('/parent/space');
-      } else {
-        setPin('');
+  const submit = async () => {
+    if (!/^\d{4,6}$/.test(pin)) return setError('请输入 4 到 6 位数字。');
+    if (!setting) {
+      if (unlockParent(pin)) router.replace('/parent/space');
+      else {
+        changePin('');
+        setError('密码不正确，请重试。');
       }
-    } else {
-      setPin(next);
+      return;
+    }
+    if (pin !== confirmation) return setError('两次输入的密码不一致。');
+    setSaving(true);
+    try {
+      await setParentPin(pin);
+      router.replace('/parent/space');
+    } catch {
+      setError('密码未能保存，请重试。');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{Copy.pinTitle}</Text>
-      <Text style={styles.subtitle}>{Copy.pinHint}</Text>
-      <View style={styles.dots}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[styles.dot, i < pin.length && styles.dotFilled]} />
-        ))}
-      </View>
-      <View style={styles.pad}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((n, i) => (
-          <Pressable
-            key={i}
-            style={styles.key}
-            onPress={() => {
-              if (n === '⌫') setPin((p) => p.slice(0, -1));
-              else if (n) press(n);
-            }}>
-            <Text style={styles.keyText}>{n}</Text>
-          </Pressable>
-        ))}
-      </View>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={styles.title}>{setting ? '设置家长密码' : '家长验证'}</Text>
+      {Platform.OS === 'web' ? (
+        <Text>请在手机 App 里设置家长密码。</Text>
+      ) : (
+        <>
+          <TextInput style={styles.input} placeholder={setting ? '输入 4 到 6 位数字' : '输入家长密码'}
+            keyboardType="number-pad" maxLength={6} secureTextEntry value={pin}
+            onChangeText={(value) => { changePin(value.replace(/\D/g, '')); setError(''); }} />
+          {setting && (
+            <TextInput style={styles.input} placeholder="再次输入密码" keyboardType="number-pad" maxLength={6}
+              secureTextEntry value={confirmation} onChangeText={(value) => { setConfirmation(value.replace(/\D/g, '')); setError(''); }} />
+          )}
+          {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+          <Button title={setting ? '保存密码' : '解锁家长空间'} onPress={submit} disabled={saving} />
+        </>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 22,
-    paddingTop: 60,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 10,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.muted,
-    marginBottom: 30,
-  },
-  dots: {
-    flexDirection: 'row',
-    gap: 14,
-    marginBottom: 40,
-  },
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  dotFilled: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  pad: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: 280,
-    justifyContent: 'space-between',
-  },
-  key: {
-    width: 80,
-    height: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyText: {
-    fontSize: 28,
-    fontWeight: '500',
-    color: Colors.text,
-  },
+  content: { padding: 22, paddingTop: 36, gap: 14 },
+  title: { fontSize: 24, fontWeight: '700', color: Colors.text, marginBottom: 8 },
+  input: { fontSize: 17, padding: 14, backgroundColor: Colors.surface, borderColor: Colors.border, borderWidth: 1, borderRadius: 14 },
+  error: { color: Colors.danger },
 });

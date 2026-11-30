@@ -1,192 +1,83 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
+import { StyleSheet, View } from 'react-native';
+
+import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
+import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
+import { holidayName } from '@/data/holidays';
 import { useApp } from '@/store/AppContext';
-import { dateLabel, isStudy, nextStudy, prettyDate, WEEKDAYS } from '@/utils/date';
+import { courseOnDate } from '@/store/model';
+import { dateLabel, isStudy, nextStudy } from '@/utils/date';
 
 export default function PlanScreen() {
-  const { state, saveState } = useApp();
+  const { ready, state, activeChild, today, planDate, selectPlanDate, setRestDate } = useApp();
+  const parentRest = state.restDates.includes(planDate);
+  const study = isStudy(planDate, state);
+  const lesson = courseOnDate(state, planDate);
+  const next = study ? null : nextStudy(planDate, state);
 
-  const selectDay = (d: number) => {
-    saveState({ selectedDay: d });
-  };
-
-  const rest = !isStudy(state.selectedDay, state);
-  const parentRest = state.restDates.includes(state.selectedDay);
+  if (!activeChild) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>{Copy.planTitle}</Text>
+        {ready && <Button title={Copy.addChild} onPress={() => router.push('/create')} />}
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{Copy.calendarTitle}</Text>
+      <Text style={styles.title}>{Copy.planTitle}</Text>
       <Text style={styles.subtitle}>{Copy.learningPlanSummary(state.days.length, state.minutes)}</Text>
-
-      <View style={styles.calendar}>
-        <View style={styles.weekdayHeader}>
-          {WEEKDAYS.map((d) => (
-            <Text key={d} style={styles.weekdayText}>
-              {d}
-            </Text>
-          ))}
-        </View>
-        <View style={styles.daysGrid}>
-          {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => {
-            const selected = d === state.selectedDay;
-            const study = isStudy(d, state);
-            return (
-              <Pressable
-                key={d}
-                style={[
-                  styles.dayCell,
-                  selected && styles.daySelected,
-                  !selected && !study && styles.dayRest,
-                ]}
-                onPress={() => selectDay(d)}>
-                <Text style={[styles.dayText, selected && styles.dayTextSelected]}>{d}</Text>
-                <Text style={[styles.dayMark, selected && styles.dayTextSelected]}>
-                  {d === 19 && state.holidays ? Copy.holidayDragonBoat : study ? '•' : Copy.restDayMark}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <MonthCalendar selected={planDate} today={today} onSelect={(date) => selectPlanDate(date === today ? null : date)}
+        getMark={(date) => {
+          if (state.restDates.includes(date)) return Copy.restDayMark;
+          const holiday = state.holidays ? holidayName(date) : undefined;
+          if (holiday) return holiday;
+          if (date < state.startedOn && !state.assignments[date]) return '';
+          return isStudy(date, state) ? '•' : Copy.restDayMark;
+        }}
+      />
 
       <View style={styles.detailCard}>
-        <Text style={styles.detailDate}>{Copy.yearDate(dateLabel(state.selectedDay))}</Text>
+        <Text style={styles.detailDate}>{dateLabel(planDate, true)}</Text>
         <Text style={styles.detailStatus}>
-          {parentRest ? Copy.parentRestDay : rest ? Copy.restDay : Copy.studyDay}
+          {parentRest ? Copy.parentRestDay : !study ? Copy.restDay : lesson ? Copy.studyDay : Copy.noCourseForDay}
         </Text>
-        <Text style={styles.detailMessage}>{rest ? Copy.restDayMessage : Copy.studyDayMessage}</Text>
-        {!rest && <Text style={styles.detailTasks}>{Copy.tasksDuration(state.minutes)}</Text>}
-        {rest && (
-          <Text style={styles.detailPostpone}>{Copy.contentPostponed(prettyDate(nextStudy(state.selectedDay, state) || 0))}</Text>
+        {lesson && <Text style={styles.detailMessage}>{lesson.title} · 约{lesson.duration}分钟</Text>}
+        {!study && (
+          <Text style={styles.detailMessage}>{next ? Copy.nextStudyDate(dateLabel(next, true)) : Copy.noNextStudy}</Text>
         )}
-        <Button
-          title={parentRest ? Copy.restoreStudy : Copy.viewContent}
-          variant="secondary"
-          onPress={() => {
-            if (parentRest) {
-              saveState({ restDates: state.restDates.filter((d) => d !== state.selectedDay) });
-            } else if (rest) {
-              router.push('/plan/reschedule');
-            } else {
-              router.push('/');
-            }
-          }}
-        />
+        {parentRest && planDate >= today ? (
+          <Button title={Copy.restoreStudy} variant="secondary" onPress={() => setRestDate(planDate, false)} />
+        ) : null}
+        {lesson && (
+          <Button title={Copy.viewContent} variant="secondary"
+            onPress={() => router.push({ pathname: '/course/detail', params: { id: lesson.id, date: planDate } })} />
+        )}
+        {study && planDate >= today && (
+          <Button title={Copy.adjustDayTitle} variant="ghost" onPress={() => router.push('/plan/reschedule')} />
+        )}
       </View>
 
-      <Button
-        title={Copy.planDays}
-        variant="secondary"
-        onPress={() => router.push('/plan/settings')}
-      />
+      <View style={styles.actions}>
+        <Button title={Copy.addRestDate} variant="secondary" onPress={() => router.push('/plan/add-date')} />
+        <Button title={Copy.planDays} variant="secondary" onPress={() => router.push('/plan/settings')} />
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 22,
-    paddingBottom: 120,
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: Colors.muted,
-    marginBottom: 20,
-  },
-  calendar: {
-    backgroundColor: Colors.surface,
-    borderRadius: 22,
-    padding: 16,
-    marginBottom: 18,
-  },
-  weekdayHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 10,
-  },
-  weekdayText: {
-    fontSize: 12,
-    color: Colors.muted,
-    width: 36,
-    textAlign: 'center',
-  },
-  daysGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  dayCell: {
-    width: 36,
-    height: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-    backgroundColor: Colors.background,
-  },
-  daySelected: {
-    backgroundColor: Colors.primary,
-  },
-  dayRest: {
-    backgroundColor: '#EEF2EF',
-  },
-  dayText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Colors.text,
-  },
-  dayTextSelected: {
-    color: Colors.surface,
-  },
-  dayMark: {
-    fontSize: 10,
-    color: Colors.primary,
-    marginTop: 2,
-  },
-  detailCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 22,
-    padding: 18,
-    gap: 8,
-    marginBottom: 14,
-  },
-  detailDate: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.primary,
-  },
-  detailStatus: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.text,
-  },
-  detailMessage: {
-    fontSize: 13,
-    color: Colors.muted,
-  },
-  detailTasks: {
-    fontSize: 13,
-    color: Colors.text,
-    marginBottom: 8,
-  },
-  detailPostpone: {
-    fontSize: 12,
-    color: Colors.muted,
-    marginBottom: 8,
-  },
+  container: { flex: 1 },
+  content: { padding: 22, paddingBottom: 120 },
+  title: { fontSize: 21, fontWeight: '700', color: Colors.text, marginBottom: 8 },
+  subtitle: { fontSize: 13, color: Colors.muted, marginBottom: 20 },
+  detailCard: { backgroundColor: Colors.surface, borderRadius: 22, padding: 18, gap: 8, marginBottom: 14 },
+  detailDate: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+  detailStatus: { fontSize: 17, fontWeight: '700', color: Colors.text },
+  detailMessage: { fontSize: 13, color: Colors.muted },
+  actions: { gap: 10 },
 });

@@ -19,7 +19,7 @@ export default function CreatePlanScreen() {
 
   const save = () => {
     saveState({ minutes, days });
-    router.push('/');
+    router.dismissTo('/');
   };
 
   return (
@@ -55,7 +55,7 @@ export default function CreatePlanScreen() {
         ))}
       </View>
 
-      <Button title={Copy.createPlan} onPress={save} />
+      <Button title={Copy.createPlan} onPress={save} disabled={days.length === 0} />
     </ScrollView>
   );
 }

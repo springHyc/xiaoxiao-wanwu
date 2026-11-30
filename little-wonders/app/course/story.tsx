@@ -1,162 +1,91 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
-import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
-import Colors from '@/constants/Colors';
-import Copy from '@/constants/Copy';
-import { useApp } from '@/store/AppContext';
 import * as Speech from 'expo-speech';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-const STORY_TEXT = Copy.storyText;
-const TOTAL_SECONDS = 360;
+import { ScrollView, Text } from '@/components/Themed';
+import { Button } from '@/components/ui/Button';
+import Colors from '@/constants/Colors';
+import { useApp } from '@/store/AppContext';
+import { useLesson } from '@/utils/useLesson';
 
 export default function StoryScreen() {
-  const { completeTask } = useApp();
+  const { course, params } = useLesson();
+  const { completeTask, activeChild } = useApp();
   const [playing, setPlaying] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [subtitles, setSubtitles] = useState(true);
+  const [showText, setShowText] = useState(true);
+  const [section, setSection] = useState(0);
+  const [error, setError] = useState(false);
+  const run = useRef(0);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-    if (playing) {
-      timer = setInterval(() => {
-        setSeconds((s) => {
-          const next = Math.min(TOTAL_SECONDS, s + 1);
-          if (next >= TOTAL_SECONDS) {
-            completeTask(1);
-            router.push('/course/story-end');
+  const stop = useCallback(() => {
+    run.current++;
+    setPlaying(false);
+    void Speech.stop();
+  }, []);
+  useFocusEffect(useCallback(() => stop, [stop]));
+
+  const play = () => {
+    if (playing) return stop();
+    setError(false);
+    setPlaying(true);
+    const token = ++run.current;
+
+    const read = (index: number) => {
+      if (token !== run.current) return;
+      if (index === course.story.length) {
+        setPlaying(false);
+        if (activeChild) completeTask(course.id, 1, params.date);
+        return;
+      }
+      setSection(index);
+      Speech.speak(course.story[index], {
+        language: 'zh-CN',
+        rate: 0.85,
+        onDone: () => read(index + 1),
+        onError: () => {
+          if (token === run.current) {
+            setPlaying(false);
+            setError(true);
           }
-          return next;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
+        },
+      });
     };
-  }, [playing]);
 
-  const togglePlay = () => setPlaying((p) => !p);
-
-  const speakText = () => {
-    Speech.speak(STORY_TEXT, { language: 'zh-CN', rate: 0.85 });
+    read(0);
   };
 
-  const formatTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const next = () => {
+    stop();
+    completeTask(course.id, 1, params.date);
+    router.push({ pathname: '/course/quiz', params });
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.visual} />
-
-      <Text style={styles.subtitle}>{Copy.storySubtitle}</Text>
-      <Text style={styles.title}>{Copy.storyTitle}</Text>
-
-      <View style={styles.progressBar}>
-        <View style={[styles.progressFill, { width: `${(seconds / TOTAL_SECONDS) * 100}%` }]} />
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.category}>{course.category}</Text>
+      <Text style={styles.title}>{course.title}</Text>
+      <View style={styles.actions}>
+        <Button title={playing ? '停止朗读' : '朗读故事'} onPress={play} />
+        <Button title={showText ? '隐藏故事文字' : '显示故事文字'} variant="secondary"
+          onPress={() => setShowText((visible) => !visible)} />
       </View>
-      <Text style={styles.timeText}>{`${formatTime(seconds)} / 06:00`}</Text>
-
-      <View style={styles.controls}>
-        <Pressable style={styles.controlButton} onPress={speakText}>
-          <Icon name="play" size={22} color={Colors.primary} />
-          <Text style={styles.controlLabel}>{Copy.audioOnly}</Text>
-        </Pressable>
-        <Pressable style={styles.mainControl} onPress={togglePlay}>
-          <Icon name={playing ? 'pause' : 'play'} size={48} color={Colors.primary} />
-        </Pressable>
-        <Pressable style={styles.controlButton} onPress={() => setSubtitles((s) => !s)}>
-          <Icon name="search" size={22} color={Colors.primary} />
-          <Text style={styles.controlLabel}>{`${Copy.subtitleToggle} ${subtitles ? Copy.subtitleOn : Copy.subtitleOff}`}</Text>
-        </Pressable>
-      </View>
-
-      {subtitles && (
-        <View style={styles.subtitleCard}>
-          <Text style={styles.subtitleText}>{STORY_TEXT}</Text>
-        </View>
-      )}
-
-      <Button
-        title={Copy.demoFinish}
-        variant="secondary"
-        onPress={() => {
-          completeTask(1);
-          router.push('/course/story-end');
-        }}
-      />
+      {playing && <Text style={styles.category}>正在朗读第 {section + 1} / {course.story.length} 段</Text>}
+      {error && <Text accessibilityRole="alert" style={styles.error}>朗读失败，可以继续阅读下方文字。</Text>}
+      {showText && course.story.map((paragraph, index) => (
+        <Text key={paragraph} style={[styles.paragraph, playing && section === index && styles.current]}>{paragraph}</Text>
+      ))}
+      <Button title="听读完成，去答题" variant="secondary" onPress={next} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    padding: 22,
-    paddingBottom: 120,
-  },
-  visual: {
-    height: 260,
-    backgroundColor: '#D5E8AD',
-    borderRadius: 22,
-    marginBottom: 20,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: Colors.muted,
-    marginBottom: 6,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 20,
-  },
-  progressBar: {
-    height: 6,
-    backgroundColor: Colors.border,
-    borderRadius: 3,
-    marginBottom: 10,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.primary,
-    borderRadius: 3,
-  },
-  timeText: {
-    fontSize: 12,
-    color: Colors.muted,
-    marginBottom: 24,
-  },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginBottom: 24,
-  },
-  mainControl: {
-    padding: 12,
-  },
-  controlButton: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  controlLabel: {
-    fontSize: 11,
-    color: Colors.muted,
-  },
-  subtitleCard: {
-    backgroundColor: Colors.primaryDark,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 18,
-  },
-  subtitleText: {
-    color: '#DCEADF',
-    fontSize: 15,
-    lineHeight: 24,
-  },
+  content: { padding: 22, paddingBottom: 60, gap: 14 },
+  category: { fontSize: 13, color: Colors.primary },
+  title: { fontSize: 25, fontWeight: '700', color: Colors.text },
+  actions: { gap: 8 },
+  paragraph: { fontSize: 17, lineHeight: 28, color: Colors.text },
+  current: { backgroundColor: Colors.mint },
+  error: { color: Colors.danger },
 });

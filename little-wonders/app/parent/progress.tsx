@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
+import { progressStats } from '@/store/model';
 
 export default function ProgressScreen() {
-  const { state } = useApp();
+  const { state, today } = useApp();
+  const stats = progressStats(state, today);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -17,7 +19,7 @@ export default function ProgressScreen() {
 
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{3 + state.done.length}</Text>
+          <Text style={styles.statNumber}>{stats.completed}</Text>
           <Text style={styles.statLabel}>{Copy.statFound}</Text>
         </View>
         <View style={styles.statCard}>
@@ -25,13 +27,13 @@ export default function ProgressScreen() {
           <Text style={styles.statLabel}>{Copy.statRecords}</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{state.done.length === 3 ? 2 : 1}</Text>
+          <Text style={styles.statNumber}>{stats.streak}</Text>
           <Text style={styles.statLabel}>{Copy.statStreak}</Text>
         </View>
       </View>
 
       <Pressable style={styles.linkCard} onPress={() => router.push('/parent/records')}>
-        <Text style={styles.linkTitle}>{Copy.myExperiment}</Text>
+        <Text style={styles.linkTitle}>{Copy.myRecords}</Text>
         <Text style={styles.linkSubtitle}>{Copy.viewRecords}</Text>
       </Pressable>
 

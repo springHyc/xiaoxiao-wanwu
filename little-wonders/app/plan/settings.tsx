@@ -4,14 +4,21 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { DateField } from '@/components/ui/DateField';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
-import { dateLabel, WEEKDAYS } from '@/utils/date';
+import { WEEKDAYS } from '@/utils/date';
 
 export default function PlanSettingsScreen() {
-  const { state, saveState } = useApp();
-  const [draft, setDraft] = useState({ ...state });
+  const { state, today, saveState } = useApp();
+  const [draft, setDraft] = useState({
+    days: state.days, minutes: state.minutes, holidays: state.holidays, vacations: state.vacations,
+    vacationStart: state.vacationStart, vacationEnd: state.vacationEnd,
+  });
+  const year = today.slice(0, 4);
+  const customRange = Boolean(draft.vacationStart || draft.vacationEnd);
+  const invalidRange = customRange && (!draft.vacationStart || !draft.vacationEnd || draft.vacationStart > draft.vacationEnd);
 
   const toggleDay = (day: number) => {
     setDraft((d) => ({
@@ -75,7 +82,30 @@ export default function PlanSettingsScreen() {
         />
       </View>
 
-      <Button title={Copy.savePlan} onPress={save} />
+      {draft.vacations && (
+        <View style={styles.vacationDates}>
+          <Text style={styles.section}>{customRange ? '自定义暑假日期' : '默认每年 7 月 1 日至 8 月 31 日'}</Text>
+          {customRange ? (
+            <>
+              <Text style={styles.label}>开始日期</Text>
+              <DateField value={draft.vacationStart ?? ''} label="暑假开始日期" initial={`${year}-07-01`}
+                onChange={(date) => setDraft((current) => ({ ...current, vacationStart: date || undefined }))} />
+              <Text style={styles.label}>结束日期</Text>
+              <DateField value={draft.vacationEnd ?? ''} label="暑假结束日期" initial={`${year}-08-31`}
+                onChange={(date) => setDraft((current) => ({ ...current, vacationEnd: date || undefined }))} />
+              <Button title="使用默认暑假" variant="ghost"
+                onPress={() => setDraft((current) => ({ ...current, vacationStart: undefined, vacationEnd: undefined }))} />
+            </>
+          ) : (
+            <Button title="自定义暑假日期" variant="secondary"
+              onPress={() => setDraft((current) => ({
+                ...current, vacationStart: `${year}-07-01`, vacationEnd: `${year}-08-31`,
+              }))} />
+          )}
+          {invalidRange && <Text style={{ color: Colors.danger }}>请选择有效的起止日期。</Text>}
+        </View>
+      )}
+      <Button title={Copy.savePlan} onPress={save} disabled={draft.vacations && invalidRange} />
     </ScrollView>
   );
 }
@@ -165,5 +195,9 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     color: Colors.text,
+  },
+  vacationDates: {
+    gap: 6,
+    marginBottom: 15,
   },
 });

@@ -10,7 +10,7 @@ import { useApp } from '@/store/AppContext';
 
 export default function FavoritesScreen() {
   const { state } = useApp();
-  const favorites = state.favorite ? COURSES.slice(0, 2) : [];
+  const favorites = COURSES.filter((course) => state.favorites.includes(course.id));
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -25,7 +25,6 @@ export default function FavoritesScreen() {
           <Text style={styles.courseTitle}>{course.title}</Text>
         </Pressable>
       ))}
-      <Button title={Copy.joinPlan} variant="secondary" onPress={() => router.push('/course/schedule')} />
     </ScrollView>
   );
 }

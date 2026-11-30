@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
@@ -11,14 +11,17 @@ import { COURSES } from '@/data/courses';
 const TAGS = Copy.searchTags;
 
 export default function SearchScreen() {
-  const [query, setQuery] = useState('');
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(q ?? '');
   const results = useMemo(() => {
-    if (!query.trim()) return COURSES;
-    return COURSES.filter((c) => c.title.includes(query) || c.category.includes(query));
+    const term = query.trim().toLocaleLowerCase();
+    if (!term) return COURSES;
+    return COURSES.filter((course) => [course.title, course.subtitle, course.category, ...course.tags]
+      .some((label) => label.toLocaleLowerCase().includes(term)));
   }, [query]);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.searchBar}>
         <Icon name="search" size={18} color={Colors.muted} />
         <TextInput
@@ -35,7 +38,7 @@ export default function SearchScreen() {
 
       <View style={styles.tagsRow}>
         {TAGS.map((tag) => (
-          <Pressable key={tag} style={styles.tag} onPress={() => setQuery(tag === Copy.searchTags[0] ? Copy.searchFallback : tag)}>
+          <Pressable key={tag} style={styles.tag} onPress={() => setQuery(tag)}>
             <Text style={styles.tagText}>{tag}</Text>
           </Pressable>
         ))}

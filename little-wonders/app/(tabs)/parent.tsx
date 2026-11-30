@@ -5,15 +5,18 @@ import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
+import { useApp } from '@/store/AppContext';
 
 export default function ParentTabScreen() {
+  const { hasPin, parentUnlocked } = useApp();
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text style={styles.title}>{Copy.pinTitle}</Text>
-        <Text style={styles.subtitle}>{Copy.pinHint}</Text>
+        <Text style={styles.title}>{Copy.parent}</Text>
+        <Text style={styles.subtitle}>管理孩子档案、学习计划和观察记录。</Text>
       </View>
-      <Button title={Copy.enterPin} onPress={() => router.push('/parent/pin')} />
+      <Button title={Copy.parentSpace}
+        onPress={() => router.push(hasPin && !parentUnlocked ? '/parent/pin' : '/parent/space')} />
     </ScrollView>
   );
 }

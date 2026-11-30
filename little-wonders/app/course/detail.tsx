@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
@@ -8,20 +8,16 @@ import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { getCourse } from '@/data/courses';
 import { useApp } from '@/store/AppContext';
-import { ageRange } from '@/utils/date';
 
 export default function CourseDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { state, saveState } = useApp();
+  const { state, today, activeChild, toggleFavorite } = useApp();
   const course = getCourse(id || 'seed');
+  const params = { id: course.id, date: today };
+  const favorite = state.favorites.includes(course.id);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Pressable style={styles.backButton} onPress={() => router.back()}>
-        <Icon name="chevronLeft" size={24} color={Colors.text} />
-        <Text style={styles.backText}>{Copy.discover}</Text>
-      </Pressable>
-
       <View style={[styles.hero, { backgroundColor: course.color }]}>
         <Text style={styles.category}>{course.category}</Text>
         <Text style={styles.title}>{course.title}</Text>
@@ -30,26 +26,31 @@ export default function CourseDetailScreen() {
 
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>{Copy.courseDurationLabel(course.duration)}</Text>
-        <Text style={styles.metaText}>{ageRange(state.age)}</Text>
+        <Text style={styles.metaText}>{course.ageMin}–{course.ageMax}岁</Text>
       </View>
 
       <View style={styles.actions}>
         <Button
           title={Copy.startExploring}
-          onPress={() => router.push('/course/story')}
+          onPress={() => router.push({ pathname: '/course/story', params })}
           icon={<Icon name="play" size={18} color={Colors.surface} />}
         />
-        <Button
-          title={state.favorite ? Copy.courseAddedTitle : Copy.addToFavorites}
-          variant="secondary"
-          onPress={() => saveState({ favorite: !state.favorite })}
-          icon={<Icon name="heart" size={18} color={Colors.primary} />}
-        />
-        <Button
-          title={Copy.scheduleCourseTitle}
-          variant="secondary"
-          onPress={() => router.push('/course/schedule')}
-        />
+        {activeChild && (
+          <>
+            <Button
+              title={favorite ? '取消收藏' : Copy.addToFavorites}
+              variant="secondary"
+              onPress={() => toggleFavorite(course.id)}
+              icon={<Icon name="heart" size={18} color={Colors.primary} />}
+            />
+            <Button title={Copy.scheduleCourseTitle} variant="secondary"
+              onPress={() => router.push({ pathname: '/course/schedule', params })} />
+          </>
+        )}
+        {course.source && (
+          <Button title={course.source.name} variant="ghost"
+            onPress={() => { if (course.source) void Linking.openURL(course.source.url); }} />
+        )}
       </View>
     </ScrollView>
   );
@@ -62,16 +63,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 22,
     paddingBottom: 120,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 4,
-  },
-  backText: {
-    fontSize: 14,
-    color: Colors.text,
   },
   hero: {
     borderRadius: 22,

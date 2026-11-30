@@ -14,6 +14,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, icon }: 
   const isGhost = variant === 'ghost';
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

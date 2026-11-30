@@ -1,62 +1,62 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import * as Speech from 'expo-speech';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ScrollView } from '@/components/Themed';
-import { Text } from '@/components/Themed';
+
+import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
-import { QUIZ_QUESTIONS } from '@/data/quiz';
-import * as Speech from 'expo-speech';
+import { useLesson } from '@/utils/useLesson';
 
 export default function QuizScreen() {
+  const { course, params } = useLesson();
   const { completeTask } = useApp();
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [showHint, setShowHint] = useState(false);
-  const q = QUIZ_QUESTIONS[index];
+  const [result, setResult] = useState<'correct' | 'retry' | null>(null);
+  const question = course.questions[index];
+  useFocusEffect(useCallback(() => () => { void Speech.stop(); }, []));
 
-  const checkAnswer = () => {
-    if (selected === null) return;
-    if (selected === q.correct) {
-      router.push({ pathname: '/course/answer', params: { index: String(index) } });
+  const advance = () => {
+    if (index === course.questions.length - 1) {
+      completeTask(course.id, 2, params.date);
+      router.push({ pathname: '/course/practice-prep', params });
     } else {
-      setShowHint(true);
+      setSelected(null);
+      setResult(null);
+      setIndex(index + 1);
     }
   };
 
-  const speakQuestion = () => {
-    Speech.speak(q.question, { language: 'zh-CN', rate: 0.85 });
-  };
-
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.progress}>{Copy.quizProgress(index + 1, QUIZ_QUESTIONS.length)}</Text>
-      <Text style={styles.question}>{q.question}</Text>
-
-      {q.choices.map((choice, i) => (
-        <Pressable
-          key={i}
-          style={[styles.choice, selected === i && styles.choiceSelected]}
-          onPress={() => {
-            setSelected(i);
-            setShowHint(false);
-          }}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.progress}>{Copy.quizProgress(index + 1, course.questions.length)}</Text>
+      <Text style={styles.question}>{question.question}</Text>
+      {question.choices.map((choice, i) => (
+        <Pressable key={choice} accessibilityRole="button" accessibilityState={{ selected: selected === i }}
+          style={[styles.choice, selected === i && styles.choiceSelected]} disabled={result === 'correct'}
+          onPress={() => { setSelected(i); setResult(null); }}>
           <Text style={[styles.choiceText, selected === i && styles.choiceTextSelected]}>{choice}</Text>
         </Pressable>
       ))}
-
-      {showHint && (
+      {result && (
         <View style={styles.hintCard}>
-          <Text style={styles.hintText}>{q.hint}</Text>
+          <Text accessibilityRole="alert" style={styles.hintText}>
+            {result === 'correct' ? question.why : question.hint}
+          </Text>
         </View>
       )}
-
       <View style={styles.actions}>
-        <Button title={Copy.readQuestion} variant="secondary" onPress={speakQuestion} />
-        <Button title={Copy.retryAnswer} onPress={checkAnswer} />
+        <Button title={Copy.readQuestion} variant="secondary"
+          onPress={() => { void Speech.stop().then(() => Speech.speak(question.question, { language: 'zh-CN', rate: 0.85 })); }} />
+        {result === 'correct' ? (
+          <Button title={index + 1 === course.questions.length ? '去做亲子活动' : Copy.nextQuestion} onPress={advance} />
+        ) : (
+          <Button title="确认答案" disabled={selected === null}
+            onPress={() => setResult(selected === question.correct ? 'correct' : 'retry')} />
+        )}
       </View>
     </ScrollView>
   );

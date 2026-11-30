@@ -13,16 +13,18 @@ import { ageRange, ageStageLabel } from '@/utils/date';
 const TAGS = Copy.searchTags;
 
 export default function DiscoverScreen() {
-  const { state } = useApp();
-  const recommended = getRecommendedCourses(state.age);
+  const { state, activeChild } = useApp();
+  const recommended = activeChild ? getRecommendedCourses(state.age) : COURSES;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={styles.brand}>{Copy.appName}</Text>
-        <Pressable style={styles.ageChip} onPress={() => router.push('/age')}>
-          <Text style={styles.ageText}>{`${ageRange(state.age)} · ${ageStageLabel(state.age)} ▾`}</Text>
-        </Pressable>
+        {activeChild && (
+          <View style={styles.ageChip}>
+            <Text style={styles.ageText}>{`${ageRange(state.age)} · ${ageStageLabel(state.age)}`}</Text>
+          </View>
+        )}
       </View>
 
       <Pressable style={styles.searchBar} onPress={() => router.push('/search')}>
@@ -32,14 +34,14 @@ export default function DiscoverScreen() {
 
       <View style={styles.tagsRow}>
         {TAGS.map((tag) => (
-          <Pressable key={tag} style={styles.tag} onPress={() => router.push('/search')}>
+          <Pressable key={tag} style={styles.tag} onPress={() => router.push({ pathname: '/search', params: { q: tag } })}>
             <Text style={styles.tagText}>{tag}</Text>
           </Pressable>
         ))}
       </View>
 
-      <Text style={styles.sectionTitle}>{Copy.discoverTitle}</Text>
-      <Text style={styles.sectionSubtitle}>{Copy.discoverSubtitle(state.name, ageRange(state.age))}</Text>
+      <Text style={styles.sectionTitle}>{activeChild ? '适龄推荐' : '全部主题'}</Text>
+      {activeChild && <Text style={styles.sectionSubtitle}>{Copy.discoverSubtitle(state.name, ageRange(state.age))}</Text>}
 
       {recommended.map((course) => (
         <Pressable
