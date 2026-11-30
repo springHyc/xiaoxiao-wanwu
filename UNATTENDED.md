@@ -92,6 +92,16 @@
     - Android 首次 Release 构建耗时约 49 分钟（主要花在 native 编译与依赖下载）。
     - 已通过阿里云镜像解决 Maven Central 超时问题；后续构建可利用 Gradle 缓存显著提速。
 
+## Git 推送状态
+
+- 已创建本地分支：`jasper/feat-little-wonders-prototype`
+- 已提交：`feat(littleWonders): add complete react native prototype with 33 screens`
+- 推送到 `origin` 失败：当前 SSH key 对应的 GitHub 用户 `symiss` 对 `springHyc/xiaoxiao-wanwu` 没有写入权限。
+- 后续处理选项：
+  1. 将 `symiss` 添加为仓库协作者（Write）。
+  2. 提供有写入权限的 GitHub PAT，改用 HTTPS 推送。
+  3. 推送到 `symiss/xiaoxiao-wanwu` fork 后提 PR。
+
 ## 模拟器验证结果（emulator T2 / emulator-5554）
 
 已安装 Release APK 并完成以下截图验证：
