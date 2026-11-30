@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
@@ -28,11 +28,24 @@ export default function PracticeScreen() {
       <Text style={styles.body}>{s.body}</Text>
 
       <View style={styles.stepsRow}>
-        {course.steps.map((_, i) => (
-          <View key={i} style={[styles.stepDot, i === step && styles.stepDotActive]}>
-            <Text style={[styles.stepNumber, i === step && styles.stepNumberActive]}>{i + 1}</Text>
-          </View>
-        ))}
+        {course.steps.map((_, i) => {
+          const completed = i < step;
+          const current = i === step;
+          const status = completed ? '已完成' : current ? '进行中' : '待开始';
+
+          return (
+            <Fragment key={i}>
+              {i > 0 && <View style={[styles.stepLine, i <= step && styles.stepLineCompleted]} />}
+              <View style={styles.stepItem} accessible accessibilityLabel={`第 ${i + 1} 步，${status}`}>
+                <View style={[styles.stepCircle, completed && styles.stepCircleCompleted,
+                  current && styles.stepCircleCurrent]}>
+                  <Text style={[styles.stepNumber, completed && styles.stepNumberCompleted,
+                    current && styles.stepNumberCurrent]}>{completed ? '✓' : i + 1}</Text>
+                </View>
+              </View>
+            </Fragment>
+          );
+        })}
       </View>
 
       <View style={styles.actions}>
@@ -80,26 +93,49 @@ const styles = StyleSheet.create({
   },
   stepsRow: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'center',
     marginBottom: 24,
   },
-  stepDot: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.mint,
+  stepItem: {
+    width: 32,
+    alignItems: 'center',
+  },
+  stepLine: {
+    flex: 1,
+    height: 2,
+    marginHorizontal: 8,
+    borderRadius: 1,
+    backgroundColor: Colors.border,
+  },
+  stepLineCompleted: {
+    backgroundColor: Colors.primary,
+  },
+  stepCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: Colors.surface,
   },
-  stepDotActive: {
+  stepCircleCompleted: {
+    borderColor: Colors.primary,
+  },
+  stepCircleCurrent: {
+    borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
   stepNumber: {
     fontSize: 14,
     fontWeight: '600',
+    color: Colors.muted,
+  },
+  stepNumberCompleted: {
     color: Colors.primary,
   },
-  stepNumberActive: {
+  stepNumberCurrent: {
     color: Colors.surface,
   },
   actions: {
