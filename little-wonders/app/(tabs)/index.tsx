@@ -7,15 +7,15 @@ import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
-import { courseImage } from '@/data/courseImages';
+import { courseImage, taskImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { courseOnDate } from '@/store/model';
-import { dateLabel, isStudy, nextStudy } from '@/utils/date';
+import { dateLabel, formatChildAge, isStudy, nextStudy } from '@/utils/date';
 
 const TASKS = [
-  { id: 1, title: '听一听', subtitle: '听故事或和家长一起读', icon: 'play', route: '/course/story' },
-  { id: 2, title: '想一想', subtitle: '说说你的理由，再选答案', icon: 'search', route: '/course/quiz' },
-  { id: 3, title: '做一做', subtitle: '亲手试试，记下发现', icon: 'leaf', route: '/course/practice-prep' },
+  { id: 1, title: '看一看', subtitle: '动画故事', kind: 'story', route: '/course/story' },
+  { id: 2, title: '想一想', subtitle: '互动挑战', kind: 'quiz', route: '/course/quiz' },
+  { id: 3, title: '做一做', subtitle: '亲子探索', kind: 'practice', route: '/course/practice-prep' },
 ] as const;
 
 export default function TodayScreen() {
@@ -26,6 +26,31 @@ export default function TodayScreen() {
     day < today && lessons[lesson.id]?.length === 3);
   const nextTask = TASKS.find((task) => !done.includes(task.id));
   const next = activeChild && !lesson ? nextStudy(today, state) : null;
+
+  if (ready && !activeChild) {
+    return <ScrollView style={styles.container} contentContainerStyle={styles.welcomeContent}>
+      <Text style={styles.welcomeBrand}>{Copy.appName}</Text>
+      <Text style={styles.welcomeTitle}>{Copy.welcomeTitle}</Text>
+      <Text style={styles.welcomeSubtitle}>{Copy.welcomeSubtitle}</Text>
+      <Image source={courseImage('seed')} style={styles.welcomeImage} resizeMode="cover" />
+      <View style={styles.welcomeFeatures}>{Copy.welcomeFeatures.map(([title, subtitle], index) => (
+        <View key={title} style={styles.welcomeFeature}>
+          <View style={styles.welcomeFeatureIcon}>
+            <Icon name={['play', 'puzzle', 'sprout'][index]} color={Colors.primary} size={22} />
+          </View>
+          <View style={styles.welcomeFeatureBody}>
+            <Text style={styles.welcomeFeatureTitle}>{title}</Text>
+            <Text style={styles.welcomeFeatureSubtitle}>{subtitle}</Text>
+          </View>
+          <Icon name="chevronRight" color={Colors.primary} size={16} />
+        </View>
+      ))}</View>
+      <Text style={styles.welcomePlan}>{Copy.welcomePlan}</Text>
+      <Button title={Copy.welcomeStart} onPress={() => router.push('/create')} />
+      <View style={styles.welcomeBrowse}><Button title={Copy.welcomeBrowse} variant="secondary" onPress={() => router.push('/discover')} /></View>
+      <Text style={styles.welcomePrivacy}>孩子档案与学习记录保存在本机，由家长管理。</Text>
+    </ScrollView>;
+  }
 
   const openPlan = () => {
     selectPlanDate(null);
@@ -39,14 +64,14 @@ export default function TodayScreen() {
         {activeChild && (
           <Pressable style={styles.childChip} onPress={() => router.push('/parent/children')}>
             <Icon name="sprout" size={16} color={Colors.primary} />
-            <Text style={styles.childText}>{Copy.childAge(state.name, state.age)}</Text>
+            <Text style={styles.childText}>{Copy.childAge(state.name, formatChildAge(state.birthday, state.age))}</Text>
             <Icon name="chevronDown" size={14} color={Colors.muted} />
           </Pressable>
         )}
       </View>
 
       <View style={styles.greeting}>
-        <Text style={styles.dateLabel}>{dateLabel(today)}</Text>
+        <Text style={styles.dateLabel}>{dateLabel(today)}  ·  {Copy.homeDateNote}</Text>
         <Text style={styles.title}>{Copy.homeGreeting}</Text>
         <Text style={styles.subtitle}>{Copy.homeSubtitle}</Text>
       </View>
@@ -66,15 +91,16 @@ export default function TodayScreen() {
                 : <Icon name="book" size={48} color={Colors.primary} />}
             </View>
             <View style={styles.topicInfo}>
-              <Text style={styles.topicCategory}>{review ? '复习' : lesson.category} · 约{lesson.duration}分钟</Text>
+              <Text style={styles.topicCategory}>{review ? '复习  /  今日主题' : Copy.homeTopicMeta(lesson.category)}</Text>
               <Text style={styles.topicTitle}>{lesson.title}</Text>
-              <Text style={styles.topicDesc}>{lesson.subtitle}</Text>
+              <Text style={styles.topicDesc}>{lesson.id === 'seed' ? Copy.homeSeedSubtitle : lesson.subtitle}</Text>
               <Button
-                title={!nextTask ? Copy.allDone : done.length ? Copy.continueTasks : '开始探索'}
+                title={!nextTask ? Copy.allDone : Copy.homeStart(state.minutes)}
                 onPress={() => nextTask
                   ? router.push({ pathname: nextTask.route, params: { id: lesson.id, date: today } })
                   : router.push('/parent/progress')}
                 icon={<Icon name="arrowRight" size={18} color={Colors.surface} />}
+                iconPosition="after"
               />
             </View>
           </Card>
@@ -88,13 +114,13 @@ export default function TodayScreen() {
               return (
                 <Pressable key={task.id} style={[styles.taskItem, complete && styles.taskDone]}
                   onPress={() => router.push({ pathname: task.route, params: { id: lesson.id, date: today } })}>
-                  <View style={styles.taskIcon}>
-                    <Icon name={complete ? 'check' : task.icon} size={22} color={Colors.primary} />
-                  </View>
+                  {taskImage(lesson.id, task.kind) && <Image source={taskImage(lesson.id, task.kind)}
+                    style={styles.taskThumb} resizeMode="cover" accessibilityLabel={`${lesson.title}${task.title}插画`} />}
                   <View style={styles.taskBody}>
-                    <Text style={styles.taskTitle}>{task.title}</Text>
-                    <Text style={styles.taskSubtitle}>{task.subtitle}</Text>
+                    <Text style={styles.taskTitle}>{lesson.id === 'seed' ? Copy.homeTaskLabels[task.id - 1][0] : `${task.title} · ${lesson.title}`}</Text>
+                    <Text style={styles.taskSubtitle}>{lesson.id === 'seed' ? Copy.homeTaskLabels[task.id - 1][1] : `${task.subtitle} · 约${Math.ceil(lesson.duration / 3)}分钟`}</Text>
                   </View>
+                  <Text style={styles.taskNumber}>{String(task.id).padStart(2, '0')}</Text>
                 </Pressable>
               );
             })}
@@ -119,18 +145,33 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
+  welcomeContent: { paddingHorizontal: 22, paddingTop: 28, paddingBottom: 48 },
+  welcomeBrand: { color: Colors.primary, fontSize: 12, fontWeight: '600', marginBottom: 18 },
+  welcomeTitle: { color: Colors.text, fontSize: 27, fontWeight: '700', lineHeight: 38, maxWidth: 300, marginBottom: 8 },
+  welcomeSubtitle: { color: Colors.muted, fontSize: 13, marginBottom: 16 },
+  welcomeImage: { width: '100%', height: 185, borderRadius: 17, marginBottom: 18 },
+  welcomeFeatures: { marginBottom: 14 },
+  welcomeFeature: { minHeight: 67, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  welcomeFeatureIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center' },
+  welcomeFeatureBody: { flex: 1, gap: 3 },
+  welcomeFeatureTitle: { color: Colors.text, fontSize: 14, fontWeight: '600' },
+  welcomeFeatureSubtitle: { color: Colors.muted, fontSize: 11 },
+  welcomePlan: { color: Colors.muted, fontSize: 12, marginBottom: 12 },
+  welcomeBrowse: { marginTop: 10 },
+  welcomePrivacy: { color: Colors.muted, fontSize: 10, textAlign: 'center', lineHeight: 16, marginTop: 16 },
   container: {
     flex: 1,
   },
   content: {
-    padding: 22,
-    paddingBottom: 120,
+    paddingHorizontal: 22,
+    paddingTop: 6,
+    paddingBottom: 104,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
   },
   brand: {
     fontSize: 21,
@@ -152,7 +193,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   greeting: {
-    marginBottom: 22,
+    marginBottom: 18,
     gap: 7,
   },
   dateLabel: {
@@ -174,7 +215,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   topicImage: {
-    height: 126,
+    height: 172,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -200,10 +241,10 @@ const styles = StyleSheet.create({
   topicDesc: {
     fontSize: 13,
     color: Colors.muted,
-    marginBottom: 8,
+    marginBottom: 2,
   },
   tasksSection: {
-    gap: 12,
+    gap: 8,
     marginBottom: 18,
   },
   tasksHeader: {
@@ -224,21 +265,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
   taskDone: {
     opacity: 0.7,
   },
-  taskIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 13,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  taskThumb: { width: 64, height: 48, borderRadius: 10 },
   taskBody: {
     flex: 1,
     gap: 3,

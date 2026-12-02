@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
+import { taskImage } from '@/data/courseImages';
 import { useLesson } from '@/utils/useLesson';
 
 export default function PracticePrepScreen() {
@@ -17,14 +19,22 @@ export default function PracticePrepScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{course.title}</Text>
-      <Text style={styles.subtitle}>{course.materials.length
-        ? '和家长一起准备材料，备好一项就点一下勾选框。'
-        : '这个活动可以直接开始。'}</Text>
+      <Text style={styles.eyebrow}>任务 3 / 3</Text>
+      <Text style={styles.title}>{course.id === 'seed' ? '种下一个小小的期待' : course.title}</Text>
+      <Text style={styles.subtitle}>{course.id === 'seed' ? '我的发芽实验 · 亲子准备约4分钟' : course.subtitle}</Text>
+      {taskImage(course.id, 'practice') && <Image source={taskImage(course.id, 'practice')}
+        style={styles.taskImage} resizeMode="cover" accessibilityLabel={`${course.title}亲子活动插画`} />}
+      <View style={styles.hero}>
+        <Icon name="sprout" size={30} color={Colors.primary} />
+        <Text style={styles.heroTitle}>请邀请一位大人陪你一起完成。</Text>
+        <Text style={styles.heroText}>{course.id === 'seed'
+          ? '今天先种下，之后的学习日再来看看变化。'
+          : '一起动手试一试，看看会发现什么。'}</Text>
+      </View>
 
       {course.materials.length > 0 && (
         <View style={styles.materialHeader}>
-          <Text style={styles.materialHeading}>需要的材料</Text>
+          <Text style={styles.materialHeading}>准备好这些小材料</Text>
           <Text style={styles.materialProgress}>已准备 {readyCount} / {course.materials.length}</Text>
         </View>
       )}
@@ -49,16 +59,17 @@ export default function PracticePrepScreen() {
         </Pressable>
       ))}
 
+      {course.id === 'seed' && <Text style={styles.safety}>安全提醒：种子不是零食，不要放入口鼻。操作后洗手；有发霉现象请让大人处理。</Text>}
       <View style={styles.actions}>
         <Button
           title={course.materials.length
-            ? (allReady ? Copy.materialReady : `还需勾选 ${course.materials.length - readyCount} 项材料`)
+            ? (allReady ? '材料齐了，开始实验' : `还需勾选 ${course.materials.length - readyCount} 项材料`)
             : '开始活动'}
           onPress={() => router.push({ pathname: '/course/practice', params })}
           disabled={!allReady}
         />
         {course.materials.length > 0 && (
-          <Button title={Copy.noMaterial} variant="ghost"
+          <Button title="暂时没材料，改天再做" variant="secondary"
             onPress={() => router.push({ pathname: '/course/schedule', params })} />
         )}
       </View>
@@ -71,20 +82,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 22,
-    paddingBottom: 120,
+    paddingHorizontal: 22,
+    paddingTop: 6,
+    paddingBottom: 48,
   },
+  eyebrow: { color: Colors.primary, fontSize: 12, fontWeight: '600', marginBottom: 7 },
   title: {
-    fontSize: 22,
+    fontSize: 27,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   subtitle: {
     fontSize: 13,
     color: Colors.muted,
-    marginBottom: 22,
+    marginBottom: 18,
   },
+  taskImage: { width: '100%', height: 185, borderRadius: 16, marginBottom: 18 },
+  hero: { backgroundColor: Colors.mint, borderRadius: 16, padding: 20, gap: 11, marginBottom: 22 },
+  heroTitle: { color: Colors.text, fontSize: 22, lineHeight: 30, fontWeight: '700' },
+  heroText: { color: Colors.muted, fontSize: 13, lineHeight: 20 },
   materialHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -159,4 +176,5 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 10,
   },
+  safety: { color: '#A85B34', fontSize: 12, lineHeight: 19, marginTop: 12 },
 });

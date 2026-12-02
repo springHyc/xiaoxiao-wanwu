@@ -1,10 +1,11 @@
 import * as Speech from 'expo-speech';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { questionImage } from '@/data/courseImages';
@@ -12,7 +13,6 @@ import { useApp } from '@/store/AppContext';
 import { useLesson } from '@/utils/useLesson';
 
 export default function QuizScreen() {
-  const { width } = useWindowDimensions();
   const { course, params } = useLesson();
   const { completeTask } = useApp();
   const [index, setIndex] = useState(0);
@@ -20,10 +20,6 @@ export default function QuizScreen() {
   const [readingExplanation, setReadingExplanation] = useState(false);
   const speechRun = useRef(0);
   const question = course.questions[index];
-  const fitsOneLine = question.question.length <= 18;
-  const questionFontSize = fitsOneLine
-    ? Math.min(22, Math.floor((width - 56) / question.question.length))
-    : 22;
   const answered = selected !== null;
   const isCorrect = selected === question.correct;
   const illustration = questionImage(course.id, index);
@@ -82,47 +78,54 @@ export default function QuizScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.eyebrow}>任务 2 / 3</Text>
+      <Text style={styles.title}>{course.id === 'seed' ? '谁帮种子旅行？' : course.title}</Text>
       <Text style={styles.progress}>{Copy.quizProgress(index + 1, course.questions.length)}</Text>
-      <Text style={[styles.question, { fontSize: questionFontSize }]}
-        numberOfLines={fitsOneLine ? 1 : undefined}
-        adjustsFontSizeToFit={fitsOneLine} minimumFontScale={0.65}>
-        {question.question}
-      </Text>
+      <View style={styles.progressTrack}><View style={[styles.progressFill, { width: ((index + 1) / course.questions.length * 100) + '%' }]} /></View>
+      <View style={styles.questionCard}>
+        <Icon name="sprout" size={32} color={Colors.primary} />
+        <Text style={styles.question}>{question.question}</Text>
+        <Pressable style={styles.readQuestion} onPress={readQuestion} accessibilityRole="button">
+          <Icon name="play" size={16} color={Colors.primary} />
+          <Text style={styles.readQuestionText}>{Copy.readQuestion}</Text>
+        </Pressable>
+      </View>
       {question.choices.map((choice, i) => (
         <Pressable key={choice} accessibilityRole="button"
-          accessibilityState={{ selected: selected === i, disabled: answered }}
-          style={[styles.choice, answered && i === question.correct && styles.choiceCorrect,
+          accessibilityState={{ selected: selected === i, disabled: isCorrect }}
+          style={[styles.choice, isCorrect && i === question.correct && styles.choiceCorrect,
             answered && selected === i && !isCorrect && styles.choiceIncorrect]}
-          disabled={answered} onPress={() => setSelected(i)}>
-          <Text style={[styles.choiceText, answered && i === question.correct && styles.choiceTextCorrect]}>{choice}</Text>
+          disabled={isCorrect} onPress={() => setSelected(i)}>
+          <Icon name={['wind', 'cloud', 'sun'][i % 3]} size={22} color={Colors.primary} />
+          <Text style={[styles.choiceText, isCorrect && i === question.correct && styles.choiceTextCorrect]}>{choice}</Text>
+          <View style={[styles.radio, selected === i && styles.radioSelected]} />
         </Pressable>
       ))}
       {answered && (
         <View style={[styles.feedbackCard, isCorrect ? styles.feedbackCorrect : styles.feedbackIncorrect]}>
+          {isCorrect && illustration && <Image source={illustration} style={styles.feedbackImage}
+            resizeMode="cover" accessibilityLabel={`${course.title}第${index + 1}题插画`} />}
           <View style={styles.feedbackHeader}>
-            {illustration && <Image source={illustration} style={styles.feedbackImage}
-              resizeMode="contain" accessibilityLabel={`${course.title}第${index + 1}题插画`} />}
             <View style={styles.feedbackSummary}>
               <Text accessibilityRole="alert" style={styles.feedbackTitle}>
-                {isCorrect ? '答对啦！来看看为什么' : '没关系，一起来发现答案'}
+                {isCorrect ? '答对啦！来看看为什么' : '再想一想，不着急'}
               </Text>
-              <Text style={styles.correctAnswer}>正确答案：{question.choices[question.correct]}</Text>
+              {isCorrect && <Text style={styles.correctAnswer}>正确答案：{question.choices[question.correct]}</Text>}
             </View>
           </View>
           <Text style={styles.feedbackHint}>{question.hint}</Text>
-          <Text style={styles.feedbackBody}>{question.why}</Text>
+          {isCorrect && <Text style={styles.feedbackBody}>{question.why}</Text>}
         </View>
       )}
       <View style={styles.actions}>
-        {answered && (
-          <Button title={index + 1 === course.questions.length ? '去做亲子活动' : Copy.nextQuestion} onPress={advance} />
-        )}
-        {answered && (
+        {answered && <Button title={isCorrect
+          ? index + 1 === course.questions.length ? '去做亲子活动' : Copy.nextQuestion
+          : '换个答案，再试一次'} onPress={isCorrect ? advance : () => setSelected(null)} />}
+        {isCorrect && (
           <Button title={readingExplanation ? '停止朗读' : '朗读解释'} variant="secondary"
             onPress={readExplanation} />
         )}
-        <Button title={Copy.readQuestion} variant="secondary"
-          onPress={readQuestion} />
+        <Text style={styles.footerHint}>没有扣分，每一次尝试都算发现。</Text>
       </View>
     </ScrollView>
   );
@@ -132,27 +135,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
-    padding: 22,
-    paddingBottom: 120,
-  },
+  content: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 48 },
+  eyebrow: { fontSize: 12, fontWeight: '600', color: Colors.primary, marginBottom: 7 },
+  title: { fontSize: 27, fontWeight: '700', color: Colors.text, marginBottom: 6 },
   progress: {
-    fontSize: 12,
+    fontSize: 13,
     color: Colors.muted,
-    marginBottom: 12,
+    marginBottom: 15,
   },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: Colors.border, marginBottom: 18 },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: Colors.primary },
+  questionCard: { backgroundColor: Colors.mint, borderRadius: 16, padding: 20, gap: 12, marginBottom: 16 },
   question: {
-    fontSize: 22,
+    fontSize: 23,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 24,
-    lineHeight: 32,
+    lineHeight: 34,
   },
+  readQuestion: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  readQuestionText: { color: Colors.primary, fontSize: 13 },
   choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 12,
+    borderRadius: 14,
+    padding: 15,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -165,9 +174,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FDF3E7',
   },
   choiceText: {
+    flex: 1,
     fontSize: 16,
     color: Colors.text,
   },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: Colors.border },
+  radioSelected: { borderColor: Colors.primary, backgroundColor: Colors.mint },
   choiceTextCorrect: {
     fontWeight: '600',
     color: Colors.primary,
@@ -190,8 +202,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   feedbackImage: {
-    width: 88,
-    height: 88,
+    width: '100%',
+    height: 160,
     borderRadius: 12,
   },
   feedbackSummary: {
@@ -221,4 +233,5 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 8,
   },
+  footerHint: { color: Colors.muted, fontSize: 12, textAlign: 'center', marginTop: 4 },
 });

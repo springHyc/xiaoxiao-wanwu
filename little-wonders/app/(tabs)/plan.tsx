@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
@@ -7,7 +7,6 @@ import { MonthCalendar } from '@/components/ui/MonthCalendar';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { holidayName } from '@/data/holidays';
-import { courseImage } from '@/data/courseImages';
 import { useApp } from '@/store/AppContext';
 import { courseOnDate } from '@/store/model';
 import { dateLabel, isStudy, nextStudy } from '@/utils/date';
@@ -30,7 +29,8 @@ export default function PlanScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{Copy.planTitle}</Text>
+      <Text style={styles.eyebrow}>{Copy.planChildCalendar(state.name)}</Text>
+      <Text style={styles.title}>{Copy.planHeading}</Text>
       <Text style={styles.subtitle}>{Copy.learningPlanSummary(state.days.length, state.minutes)}</Text>
       <MonthCalendar selected={planDate} today={today} onSelect={(date) => selectPlanDate(date === today ? null : date)}
         getMark={(date) => {
@@ -41,48 +41,59 @@ export default function PlanScreen() {
           return isStudy(date, state) ? '•' : Copy.restDayMark;
         }}
       />
+      <View style={styles.legend}>
+        <Text style={styles.legendText}>● 学习日</Text>
+        <Text style={styles.legendText}>休 周末 / 节假日</Text>
+        <Text style={styles.legendText}>休 家长调休</Text>
+      </View>
 
       <View style={styles.detailCard}>
-        {lesson && courseImage(lesson.id) && (
-          <Image source={courseImage(lesson.id)} style={styles.detailImage} resizeMode="cover" />
-        )}
-        <Text style={styles.detailDate}>{dateLabel(planDate, true)}</Text>
-        <Text style={styles.detailStatus}>
-          {parentRest ? Copy.parentRestDay : !study ? Copy.restDay : lesson ? Copy.studyDay : Copy.noCourseForDay}
-        </Text>
-        {lesson && <Text style={styles.detailMessage}>{lesson.title} · 约{lesson.duration}分钟</Text>}
+        <View style={styles.detailHeading}>
+          <Text style={styles.detailDate}>{dateLabel(planDate)}</Text>
+          <Text style={styles.detailStatus}>
+            {parentRest ? Copy.parentRestDay : !study ? Copy.restDay : lesson ? Copy.studyDay : Copy.noCourseForDay}
+          </Text>
+        </View>
+        <Text style={styles.detailMessage}>{study ? lesson?.title ?? Copy.noCourseForDay : Copy.planRestMessage}</Text>
+        {lesson && study && <Text style={styles.detailSubtext}>{lesson.category} · 约{lesson.duration}分钟</Text>}
         {!study && (
-          <Text style={styles.detailMessage}>{next ? Copy.nextStudyDate(dateLabel(next, true)) : Copy.noNextStudy}</Text>
+          <Text style={styles.detailSubtext}>{next ? Copy.nextStudyDate(dateLabel(next, true)) : Copy.noNextStudy}</Text>
         )}
-        {parentRest && planDate >= today ? (
+        <View style={styles.detailActions}>
+        {parentRest && planDate >= today && <View style={styles.detailAction}>
           <Button title={Copy.restoreStudy} variant="secondary" onPress={() => setRestDate(planDate, false)} />
-        ) : null}
-        {lesson && (
+        </View>}
+        {lesson && study && <View style={styles.detailAction}>
           <Button title={Copy.viewContent} variant="secondary"
             onPress={() => router.push({ pathname: '/course/detail', params: { id: lesson.id, date: planDate } })} />
-        )}
-        {study && planDate >= today && (
-          <Button title={Copy.adjustDayTitle} variant="ghost" onPress={() => router.push('/plan/reschedule')} />
-        )}
+        </View>}
+        {(study || parentRest) && planDate >= today && <View style={styles.detailAction}>
+          <Button title={Copy.adjustDayTitle} variant="secondary" onPress={() => router.push('/plan/reschedule')} />
+        </View>}
+        </View>
       </View>
 
-      <View style={styles.actions}>
-        <Button title={Copy.addRestDate} variant="secondary" onPress={() => router.push('/plan/add-date')} />
-        <Button title={Copy.planDays} variant="secondary" onPress={() => router.push('/plan/settings')} />
-      </View>
+      <Button title={Copy.planEditRules} onPress={() => router.push('/plan/settings')} />
+      <View style={styles.actions}><Button title={Copy.addRestDate} variant="ghost" onPress={() => router.push('/plan/add-date')} /></View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: 22, paddingBottom: 120 },
-  title: { fontSize: 21, fontWeight: '700', color: Colors.text, marginBottom: 8 },
-  subtitle: { fontSize: 13, color: Colors.muted, marginBottom: 20 },
-  detailCard: { backgroundColor: Colors.surface, borderRadius: 22, padding: 18, gap: 8, marginBottom: 14, overflow: 'hidden' },
-  detailImage: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, marginBottom: 4 },
-  detailDate: { fontSize: 12, fontWeight: '600', color: Colors.primary },
-  detailStatus: { fontSize: 17, fontWeight: '700', color: Colors.text },
-  detailMessage: { fontSize: 13, color: Colors.muted },
-  actions: { gap: 10 },
+  content: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 104 },
+  eyebrow: { fontSize: 12, fontWeight: '600', color: Colors.primary, marginBottom: 7 },
+  title: { fontSize: 26, fontWeight: '700', color: Colors.text, marginBottom: 7 },
+  subtitle: { fontSize: 13, color: Colors.muted, marginBottom: 18 },
+  legend: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  legendText: { color: Colors.muted, fontSize: 10 },
+  detailCard: { backgroundColor: Colors.mint, borderRadius: 18, padding: 18, gap: 10, marginBottom: 16 },
+  detailHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  detailDate: { fontSize: 17, fontWeight: '700', color: Colors.text },
+  detailStatus: { fontSize: 11, fontWeight: '600', color: Colors.primary },
+  detailMessage: { fontSize: 14, color: Colors.text },
+  detailSubtext: { fontSize: 11, color: Colors.muted },
+  detailActions: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  detailAction: { flex: 1 },
+  actions: { marginTop: 8 },
 });

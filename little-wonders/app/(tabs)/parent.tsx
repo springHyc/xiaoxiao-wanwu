@@ -3,12 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { ParentDashboard } from '@/components/ParentDashboard';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { useApp } from '@/store/AppContext';
 
 export default function ParentTabScreen() {
   const { hasPin, parentUnlocked } = useApp();
+  if (!hasPin || parentUnlocked) return <ParentDashboard />;
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>

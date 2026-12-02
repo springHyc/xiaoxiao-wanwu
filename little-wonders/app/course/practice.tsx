@@ -1,12 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Fragment, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from '@/components/Themed';
 import { Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
+import { taskImage } from '@/data/courseImages';
 import { useLesson } from '@/utils/useLesson';
 import * as Speech from 'expo-speech';
 
@@ -23,34 +24,36 @@ export default function PracticeScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.progress}>{Copy.practiceStep(step + 1, course.steps.length)}</Text>
+      <Text style={styles.eyebrow}>任务 3 / 3</Text>
       <Text style={styles.title}>{s.title}</Text>
-      <Text style={styles.body}>{s.body}</Text>
+      <Text style={styles.progress}>{Copy.practiceStep(step + 1, course.steps.length)}</Text>
 
       <View style={styles.stepsRow}>
         {course.steps.map((_, i) => {
-          const completed = i < step;
           const current = i === step;
-          const status = completed ? '已完成' : current ? '进行中' : '待开始';
-
           return (
-            <Fragment key={i}>
-              {i > 0 && <View style={[styles.stepLine, i <= step && styles.stepLineCompleted]} />}
-              <View style={styles.stepItem} accessible accessibilityLabel={`第 ${i + 1} 步，${status}`}>
-                <View style={[styles.stepCircle, completed && styles.stepCircleCompleted,
-                  current && styles.stepCircleCurrent]}>
-                  <Text style={[styles.stepNumber, completed && styles.stepNumberCompleted,
-                    current && styles.stepNumberCurrent]}>{completed ? '✓' : i + 1}</Text>
-                </View>
-              </View>
-            </Fragment>
+            <Pressable key={i} style={[styles.stepItem, current && styles.stepCurrent]}
+              onPress={() => setStep(i)} accessibilityRole="button">
+              <Text style={[styles.stepText, current && styles.stepTextCurrent]}>{i + 1} {course.id === 'seed'
+                ? ['湿润纸巾', '放入绿豆', '等待观察'][i]
+                : course.steps[i].title}</Text>
+            </Pressable>
           );
         })}
       </View>
+      {taskImage(course.id, 'practice') && <Image source={taskImage(course.id, 'practice')}
+        style={styles.stepImage} resizeMode="cover" accessibilityLabel={`${course.title}亲子活动插画`} />}
+      <Text style={styles.body}>{s.body}</Text>
+      <Pressable style={styles.speakButton} onPress={speak} accessibilityRole="button">
+        <Icon name="play" size={16} color={Colors.primary} />
+        <Text style={styles.speakText}>听这一步怎么做</Text>
+      </Pressable>
+      {course.id === 'seed' && <View style={styles.tip}>
+        <Text style={styles.tipTitle}>小提醒：湿润就好，不要泡在水里</Text>
+        <Text style={styles.tipText}>种子也需要空气。如果杯底有积水，请大人帮忙倒掉一些。</Text>
+      </View>}
 
       <View style={styles.actions}>
-        {step > 0 && <Button title={Copy.practiceBack} variant="secondary" onPress={() => setStep((x) => x - 1)} />}
-        <Button title={Copy.practiceGuide} variant="secondary" onPress={speak} icon={<Icon name="play" size={18} color={Colors.primary} />} />
         <Button
           title={step === course.steps.length - 1 ? '完成活动，记录发现' : Copy.practiceNext}
           onPress={() => {
@@ -61,6 +64,7 @@ export default function PracticeScreen() {
             }
           }}
         />
+        {step > 0 && <Button title={Copy.practiceBack} variant="secondary" onPress={() => setStep((x) => x - 1)} />}
       </View>
     </ScrollView>
   );
@@ -70,74 +74,49 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
-    padding: 22,
-    paddingBottom: 120,
-  },
+  content: { paddingHorizontal: 22, paddingTop: 6, paddingBottom: 48 },
+  eyebrow: { fontSize: 12, fontWeight: '600', color: Colors.primary, marginBottom: 7 },
   progress: {
-    fontSize: 12,
+    fontSize: 13,
     color: Colors.muted,
-    marginBottom: 12,
+    marginBottom: 18,
   },
   title: {
-    fontSize: 24,
+    fontSize: 27,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 16,
+    marginBottom: 6,
   },
   body: {
-    fontSize: 16,
-    color: Colors.muted,
-    lineHeight: 28,
-    marginBottom: 24,
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.text,
+    lineHeight: 32,
+    marginBottom: 12,
   },
   stepsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
+    gap: 6,
+    marginBottom: 18,
   },
   stepItem: {
-    width: 32,
-    alignItems: 'center',
-  },
-  stepLine: {
     flex: 1,
-    height: 2,
-    marginHorizontal: 8,
-    borderRadius: 1,
-    backgroundColor: Colors.border,
-  },
-  stepLineCompleted: {
-    backgroundColor: Colors.primary,
-  },
-  stepCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    minHeight: 30,
+    borderRadius: 10,
+    backgroundColor: Colors.mint,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surface,
+    paddingHorizontal: 4,
   },
-  stepCircleCompleted: {
-    borderColor: Colors.primary,
-  },
-  stepCircleCurrent: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
-  },
-  stepNumber: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.muted,
-  },
-  stepNumberCompleted: {
-    color: Colors.primary,
-  },
-  stepNumberCurrent: {
-    color: Colors.surface,
-  },
+  stepCurrent: { backgroundColor: Colors.primary },
+  stepText: { color: Colors.primary, fontSize: 10 },
+  stepTextCurrent: { color: Colors.surface },
+  stepImage: { width: '100%', height: 210, borderRadius: 14, marginBottom: 17 },
+  speakButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 },
+  speakText: { color: Colors.primary, fontSize: 13 },
+  tip: { backgroundColor: Colors.mint, borderRadius: 14, padding: 16, gap: 8, marginBottom: 16 },
+  tipTitle: { color: Colors.text, fontSize: 14, fontWeight: '600' },
+  tipText: { color: Colors.muted, fontSize: 13, lineHeight: 20 },
   actions: {
     gap: 12,
   },

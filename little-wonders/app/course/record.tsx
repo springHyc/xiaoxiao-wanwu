@@ -6,16 +6,18 @@ import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-n
 
 import { ScrollView, Text } from '@/components/Themed';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import Colors from '@/constants/Colors';
 import Copy from '@/constants/Copy';
 import { RECORD_STAGES } from '@/data/experiment';
 import { useApp } from '@/store/AppContext';
 import { dateKey } from '@/utils/date';
+import { dateLabel } from '@/utils/date';
 import { saveObservationPhoto } from '@/utils/observationPhoto';
 import { useLesson } from '@/utils/useLesson';
 
 export default function RecordScreen() {
-  const { addObservation, completeTask, activeChild } = useApp();
+  const { addObservation, completeTask, activeChild, state } = useApp();
   const { course, params } = useLesson();
   const [stage, setStage] = useState('');
   const [note, setNote] = useState('');
@@ -23,6 +25,7 @@ export default function RecordScreen() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const recordNumber = state.records.filter((record) => record.courseId === course.id).length + 1;
 
   const takePhoto = async () => {
     try {
@@ -60,28 +63,40 @@ export default function RecordScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>{Copy.recordTitle}</Text>
-      <Text style={styles.subtitle}>{course.title}</Text>
+      <Text style={styles.eyebrow}>亲子实验 · 观察记录</Text>
+      <Text style={styles.title}>{course.id === 'seed' ? '今天，种子有什么变化？' : Copy.recordTitle}</Text>
+      <Text style={styles.subtitle}>{course.title} · 第{recordNumber}次记录 · {dateLabel(params.date)}</Text>
       {course.id === 'seed' && (
-        <View style={styles.stagesRow}>
+        <View style={styles.stagePanel}>
+          <Text style={styles.sectionTitle}>选一选你看到的样子</Text>
+          <View style={styles.stagesRow}>
           {RECORD_STAGES.map((option) => (
             <Pressable key={option} style={[styles.stageChip, stage === option && styles.stageActive]}
+              accessibilityRole="button" accessibilityState={{ selected: stage === option }}
               onPress={() => { setStage(option); setError(''); }}>
+              <Icon name="sprout" size={22} color={stage === option ? Colors.surface : Colors.primary} />
               <Text style={[styles.stageText, stage === option && styles.stageTextActive]}>{option}</Text>
             </Pressable>
           ))}
+          </View>
+          <Text style={styles.stageHint}>没有变化也没关系，每颗种子有自己的节奏。</Text>
         </View>
       )}
-      <TextInput style={styles.input} multiline value={note} placeholder={Copy.recordHint}
-        onChangeText={(text) => { setNote(text); setError(''); }} />
-      <Pressable style={styles.photoButton} onPress={takePhoto}>
+      <Pressable style={styles.photoButton} onPress={takePhoto} accessibilityRole="button" accessibilityLabel={Copy.photoUpload}>
         {photo ? <Image source={{ uri: photo.uri }} style={styles.photo} />
-          : <Text style={styles.photoText}>{Copy.photoUpload}</Text>}
+          : <><Icon name="camera" size={25} color={Colors.primary} />
+            <Text style={styles.photoText}>拍一张照片 / 从相册选择</Text>
+            <Text style={styles.photoHint}>可跳过 · 仅保存在本机，不公开分享</Text></>}
       </Pressable>
       {photo && <Button title="移除照片" variant="ghost" onPress={() => setPhoto(undefined)} />}
+      <Text style={styles.sectionTitle}>说说你的小发现</Text>
+      <TextInput style={styles.input} multiline value={note} placeholder={Copy.recordHint}
+        onChangeText={(text) => { setNote(text); setError(''); }} />
+      <Text style={styles.reminderHint}>下一个学习日，再来看看新的变化。</Text>
       {error ? <Text style={{ color: Colors.danger, marginBottom: 12 }} accessibilityRole="alert">{error}</Text> : null}
       {activeChild ? <Button title={Copy.saveRecord} onPress={save} disabled={saving} />
         : <Button title={Copy.addChild} onPress={() => router.push('/create')} />}
+      <Text style={styles.footerHint}>观察记录只保存在这台设备上。</Text>
     </ScrollView>
   );
 }
@@ -91,11 +106,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 22,
-    paddingBottom: 120,
+    paddingHorizontal: 22,
+    paddingTop: 6,
+    paddingBottom: 48,
   },
+  eyebrow: { color: Colors.primary, fontSize: 12, fontWeight: '600', marginBottom: 7 },
   title: {
-    fontSize: 22,
+    fontSize: 27,
     fontWeight: '700',
     color: Colors.text,
     marginBottom: 6,
@@ -103,53 +120,57 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     color: Colors.muted,
-    marginBottom: 22,
-  },
-  stagesRow: {
-    flexDirection: 'row',
-    gap: 10,
     marginBottom: 18,
   },
+  sectionTitle: { color: Colors.text, fontSize: 17, fontWeight: '700', marginBottom: 10 },
+  stagePanel: { backgroundColor: Colors.mint, borderRadius: 16, padding: 17, marginBottom: 12 },
+  stagesRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 10,
+  },
   stageChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    flex: 1,
+    minHeight: 70,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: 10,
+    backgroundColor: '#D8E9DD',
   },
   stageActive: {
     backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
   },
   stageText: {
-    fontSize: 13,
+    fontSize: 11,
     color: Colors.text,
   },
   stageTextActive: {
     color: Colors.surface,
     fontWeight: '600',
   },
+  stageHint: { color: Colors.muted, fontSize: 11 },
   input: {
     backgroundColor: Colors.surface,
     borderRadius: 16,
     padding: 16,
     fontSize: 15,
     color: Colors.text,
-    minHeight: 120,
+    minHeight: 100,
     textAlignVertical: 'top',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: 12,
   },
   photoButton: {
-    height: 160,
-    backgroundColor: Colors.mint,
+    height: 108,
+    backgroundColor: Colors.surface,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
     overflow: 'hidden',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   photoText: {
     fontSize: 14,
@@ -160,4 +181,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  photoHint: { color: Colors.muted, fontSize: 11 },
+  reminderHint: { color: Colors.muted, fontSize: 12, marginBottom: 18 },
+  footerHint: { color: Colors.muted, fontSize: 11, textAlign: 'center', marginTop: 12 },
 });

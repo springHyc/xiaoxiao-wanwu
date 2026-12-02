@@ -19,7 +19,7 @@ export default function ParentLayout() {
       contentStyle: { backgroundColor: Colors.background },
       title: '',
     }}>
-      <Stack.Screen name="space" />
+      <Stack.Screen name="space" options={{ headerShown: false }} />
       <Stack.Screen name="pin" />
       <Stack.Screen name="progress" />
       <Stack.Screen name="records" />

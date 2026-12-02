@@ -27,7 +27,7 @@ export function monthStart(key: string, offset = 0) {
 
 export function monthCells(key: string) {
   const start = localDate(monthStart(key));
-  const firstWeekday = start.getDay();
+  const firstWeekday = (start.getDay() + 6) % 7;
   const days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
   const cells = Math.ceil((firstWeekday + days) / 7) * 7;
   return Array.from({ length: cells }, (_, index) => {
@@ -105,6 +105,21 @@ export function ageFromBirthday(birthday: string, today = new Date()) {
   const currentMonth = today.getMonth();
   const birthdayPassed = currentMonth > month || (currentMonth === month && today.getDate() >= day);
   return today.getFullYear() - year - (birthdayPassed ? 0 : 1);
+}
+
+export function formatChildAge(birthday: string | undefined, fallbackAge: number, today = new Date()) {
+  const fallback = `${fallbackAge}岁`;
+  if (!birthday || ageFromBirthday(birthday, today) === null) return fallback;
+
+  const match = /^(\d{4})([-./])(\d{1,2})\2(\d{1,2})$/.exec(birthday.trim());
+  if (!match) return fallback;
+
+  const months = (today.getFullYear() - Number(match[1])) * 12
+    + today.getMonth() + 1 - Number(match[3])
+    - (today.getDate() < Number(match[4]) ? 1 : 0);
+  const years = Math.floor(months / 12);
+  const remainingMonths = months % 12;
+  return remainingMonths === 0 ? `${years}岁` : `${years}岁${remainingMonths}个月`;
 }
 
 export function ageRange(age: number) {

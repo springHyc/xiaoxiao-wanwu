@@ -19,7 +19,7 @@ export default function PinScreen() {
   const submit = async () => {
     if (!/^\d{4,6}$/.test(pin)) return setError('请输入 4 到 6 位数字。');
     if (!setting) {
-      if (unlockParent(pin)) router.replace('/parent/space');
+      if (unlockParent(pin)) router.replace('/(tabs)/parent');
       else {
         changePin('');
         setError('密码不正确，请重试。');
@@ -30,7 +30,7 @@ export default function PinScreen() {
     setSaving(true);
     try {
       await setParentPin(pin);
-      router.replace('/parent/space');
+      router.replace('/(tabs)/parent');
     } catch {
       setError('密码未能保存，请重试。');
     } finally {

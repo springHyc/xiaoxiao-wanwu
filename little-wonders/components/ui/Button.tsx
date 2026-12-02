@@ -7,9 +7,10 @@ type ButtonProps = {
   variant?: 'primary' | 'secondary' | 'ghost';
   disabled?: boolean;
   icon?: React.ReactNode;
+  iconPosition?: 'before' | 'after';
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled, icon }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', disabled, icon, iconPosition = 'before' }: ButtonProps) {
   const isPrimary = variant === 'primary';
   const isGhost = variant === 'ghost';
   return (
@@ -26,7 +27,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, icon }: 
         disabled && styles.disabled,
       ]}>
       <View style={styles.content}>
-        {icon}
+        {iconPosition === 'before' && icon}
         <Text
           style={[
             styles.text,
@@ -36,6 +37,7 @@ export function Button({ title, onPress, variant = 'primary', disabled, icon }: 
           ]}>
           {title}
         </Text>
+        {iconPosition === 'after' && icon}
       </View>
     </Pressable>
   );
